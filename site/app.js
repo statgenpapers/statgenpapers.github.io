@@ -10,6 +10,10 @@ const firebaseConfig = {
   messagingSenderId: "435422427808",
   appId: "1:435422427808:web:65f09eb499d2a23b0227c5",
 };
+// App Check: the reCAPTCHA v3 site key registered for this app in the Firebase console (public, like the config).
+// With it, every Firestore request carries a token that only a browser on this site gets, so scripts cannot write
+// counts. "" turns App Check off; set it before App Check is enforced for Firestore (README.md, App Check).
+const APP_CHECK_KEY = "";
 const TABLE_HEADER = ["Journal", "Short Name", "Title", "URL"];
 const STOPWORDS = new Set("a an and are as at by for from in into is of on or the to via with across between through using".split(" "));
 const $ = (id) => document.getElementById(id);
@@ -454,6 +458,10 @@ async function connect() {
     const [firebase, firestore] = await Promise.all(["app", "firestore"].map((m) => import(`${SDK}/firebase-${m}.js`)));
     fb = firestore;
     app = firebase.initializeApp(firebaseConfig);
+    if (APP_CHECK_KEY && !["127.0.0.1", "localhost"].includes(location.hostname)) {  // before Firestore; not in previews or the site check
+      const appCheck = await import(`${SDK}/firebase-app-check.js`);
+      appCheck.initializeAppCheck(app, { provider: new appCheck.ReCaptchaV3Provider(APP_CHECK_KEY), isTokenAutoRefreshEnabled: true });
+    }
     // Long-polling, not the default streaming with proxy auto-detection: in tests the default showed
     // another browser's change more than half a minute late after about 1 page load in 50. Long-polling, more
     // rarely, holds one until its waiting request ends, after 15 to 45 s (a shorter timeoutSeconds is ignored).

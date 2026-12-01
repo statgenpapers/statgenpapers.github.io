@@ -1,8 +1,30 @@
 """Read what readers wrote to Firestore, through its public REST API (no credentials needed): a month's interest
-counts and the papers added to it. Which handle is interested in what is never read."""
+counts and the papers added to it. Which handle is interested in what is never read.
+
+Once App Check is enforced on Firestore, every request needs an App Check token: the run gets one from the debug token
+in FIREBASE_APPCHECK_DEBUG_TOKEN (an Actions secret; README.md, App Check). Without that variable, requests go as before."""
+import functools
+import os
+
 from .fetch import request
 
 FIELDS = ("journal", "title", "url", "short_name", "authors", "abstract", "date")  # of an added paper
+
+
+# The site's web app (site/app.js): public by design
+WEB_APP = "1:435422427808:web:65f09eb499d2a23b0227c5"
+API_KEY = "AIzaSyBV6tGNqmlmI497h9BG6HMAOjBKI9C4vxA"
+
+
+@functools.cache
+def headers(project):
+    """{"X-Firebase-AppCheck": token} from the debug token, or {} without one. A token lasts an hour: longer than a run."""
+    debug = os.environ.get("FIREBASE_APPCHECK_DEBUG_TOKEN", "").strip()
+    if not debug:
+        return {}
+    r = request("POST", f"https://firebaseappcheck.googleapis.com/v1/projects/{project}/apps/{WEB_APP}:exchangeDebugToken",
+                params={"key": API_KEY}, json={"debugToken": debug})
+    return {"X-Firebase-AppCheck": r.json()["token"]}
 
 
 def url(project, path):
@@ -25,7 +47,7 @@ def documents(project, path):
     """Every document of a collection, as {document id: fields}."""
     out, token = {}, None
     while True:
-        data = request("GET", url(project, path), params={"pageSize": 300} | ({"pageToken": token} if token else {})).json()
+        data = request("GET", url(project, path), headers=headers(project), params={"pageSize": 300} | ({"pageToken": token} if token else {})).json()
         out |= {doc["name"].rsplit("/", 1)[1]: {k: plain(v) for k, v in doc.get("fields", {}).items()} for doc in data.get("documents", [])}
         token = data.get("nextPageToken")
         if not token:
@@ -34,7 +56,7 @@ def documents(project, path):
 
 def read_counts(project, month):
     """{paper id: handles interested in it} of one month; {} if nobody has been."""
-    doc = request("GET", url(project, f"months/{month}"), missing_ok=True)
+    doc = request("GET", url(project, f"months/{month}"), headers=headers(project), missing_ok=True)
     return plain(doc.json().get("fields", {}).get("counts", {"mapValue": {}})) if doc else {}
 
 
