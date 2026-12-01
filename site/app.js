@@ -126,12 +126,15 @@ const PREPRINT = /(bio|med|chem|psy|eco|soc)rxiv|arxiv|zenodo|preprint|research 
 const shownJournal = (journal, url) => (PREPRINT.test(journal) || PREPRINT.test(url) ? "Preprint" : journal);
 
 // Listed papers and added papers in one shape. A listed month's added papers come with its data file, scored by its
-// run (data.added: id → Score); the month in progress shows the papers added so far, from Firestore.
+// run (data.added: id → Score); the month in progress shows the papers added so far, from Firestore. A listed paper
+// someone added shows once, as added, with its listed Score.
 function items(data = state.data) {
   const listed = data?.papers || [], dois = new Set(listed.map((p) => p.doi)), scored = data?.added || {};
-  const added = data?.upcoming ? state.subs
-    : Object.entries(data?.added_papers || {}).filter(([id]) => id in scored).map(([id, p]) => ({ ...p, id }));
-  return [...listed, ...added.filter((s) => !dois.has(urlDoi(s.url))).map(addedPaper).map((p) => ({ ...p, p_pick: scored[p.id] }))];
+  const added = data?.upcoming ? state.subs : Object.entries(data?.added_papers || {}).map(([id, p]) => ({ ...p, id }));
+  const addedDois = new Set(added.map((s) => urlDoi(s.url)));
+  return [...listed.map((p) => (addedDois.has(p.doi) ? { ...p, added: true } : p)),
+    ...added.filter((s) => (data?.upcoming || s.id in scored) && !dois.has(urlDoi(s.url))).map(addedPaper)
+      .map((p) => ({ ...p, p_pick: scored[p.id] }))];
 }
 const addedPaper = (s) => ({ ...s, journal: shownJournal(s.journal, s.url), authors: Array.isArray(s.authors) ? s.authors : [], added: true });
 
@@ -185,11 +188,11 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
   q(".up").setAttribute("aria-describedby", q(".title").id);  // "Interested, toggle button" names its paper
   url ? (q(".title").href = url) : q(".title").removeAttribute("href");
   q(".source").textContent = source(p);
-  q(".source").title = p.type === "preprint" || p.added ? "" : p.venue_name || "";  // a journal's full name; preprints stay "Preprint"
+  q(".source").title = p.type === "preprint" ? "" : p.venue_name || "";  // a journal's full name; preprints stay "Preprint"
   const a = p.authors || [], cut = a.length === 100;  // a preprint source may cut the list at 100 authors
   q(".meta").textContent = authorLine(a);
   q(".added-icon").hidden = !p.added;  // an added paper: a person-plus icon at the Score column's left edge
-  q(".added-icon").addEventListener("click", (event) => showTip(event.currentTarget, "Added manually, not by the model."));
+  q(".added-icon").addEventListener("click", (event) => showTip(event.currentTarget, "Added by someone."));
   q(".edit-own").addEventListener("click", link(() => editSubmission(li.paper)));
   q(".remove-own").addEventListener("click", link(() => removeSubmission(li.paper)));
   if (p.added && p.p_pick == null) {  // next month's page: scored by its run
@@ -197,7 +200,7 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
     q(".pick").title = `Scored when the ${monthName(state.month)} list comes out, on ${monthName(nextMonth(state.month))}/10`;
   } else if (p.p_pick != null) {
     q(".pct").textContent = `${Math.round(100 * p.p_pick)}%`;
-    q(".pick").title = p.added ? "Added manually, not by the model; the model's prediction of how likely it is of interest"
+    q(".pick").title = p.added ? "Added by someone; the model's prediction of how likely it is of interest"
       : `The model's prediction of how likely this paper is of interest (raw score ${p.score.toFixed(2)})`;
   }
   q(".toggle").addEventListener("click", link(() => {

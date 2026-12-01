@@ -3,8 +3,8 @@ rules_version = '2';
 //   cd firebase && npx firebase deploy --only firestore:rules --project statgenpapers
 //
 // months/{YYYY-MM}: { counts: {paper id: handles interested}, paper: "<the id the last write changed>" }
-//   Public. A write moves one paper's count by one, never below the frozen interest of the handle admin (the cold
-//   start), or drops the count of an added paper removed in the same batch.
+//   Public. A write moves one paper's count by one, never below 0, or drops the count of an added paper removed in the
+//   same batch. Interest only orders the list: the model learns from added papers.
 //
 // months/{YYYY-MM}/interests/{handle}: { papers: [ids], added: [ids of papers the handle added],
 //   keys: {id: key of a paper the handle added}, paper: "<id changed>" }
@@ -32,13 +32,12 @@ service cloud.firestore {
     function monthDoc(m) { return /databases/$(database)/documents/months/$(m); }
     function submission(m, id) { return /databases/$(database)/documents/months/$(m)/submissions/$(id); }
     function keyDoc(m, id) { return /databases/$(database)/documents/months/$(m)/keys/$(id); }
-    function adminInterest(m) { return /databases/$(database)/documents/months/$(m)/interests/admin; }
 
     match /months/{month} {
       allow get: if true;
       allow create, update: if signedIn() && validMonth(month) && countChange(month);
     }
-    // One count up or down by one, not below admin's interest; or an added paper's count dropped with the paper
+    // One count up or down by one, not below 0; or an added paper's count dropped with the paper
     function countChange(m) {
       let after = request.resource.data;
       let before = resource == null ? {} : resource.data.get('counts', {});
@@ -47,11 +46,8 @@ service cloud.firestore {
         && validPaper(p) && after.counts.diff(before).affectedKeys().hasOnly([p])
         && (p in after.counts
           ? after.counts[p] is int && (after.counts[p] == before.get(p, 0) + 1
-            || (after.counts[p] == before.get(p, 0) - 1 && after.counts[p] >= floor(m, p)))
+            || (after.counts[p] == before.get(p, 0) - 1 && after.counts[p] >= 0))
           : exists(submission(m, p)) && !existsAfter(submission(m, p)));
-    }
-    function floor(m, p) {
-      return (exists(adminInterest(m)) && p in get(adminInterest(m)).data.papers) ? 1 : 0;
     }
 
     match /months/{month}/interests/{handle} {

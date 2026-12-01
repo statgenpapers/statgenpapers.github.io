@@ -18,4 +18,4 @@ data/pools/
 # Node (Firestore rule tests)
 node_modules/
 *-debug.log
-firebase/reset-adder-interest-*.json
+firebase/*-before-*.json

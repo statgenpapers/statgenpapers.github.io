@@ -95,12 +95,6 @@ test("a count moves by one, of the paper named, and never below 0", async () => 
 });
 test("a count is not dropped, except with its added paper", () =>
   assertFails(setDoc(monthRef(db("uid-b")), { counts: { [P]: deleteField() }, paper: P }, { merge: true })));
-test("the frozen interest of admin keeps its counts at 1 or more", async () => {
-  await seed(`months/${M}/interests/admin`, { papers: [Q] });
-  await seed(`months/${M}`, { counts: { [P]: 1, [Q]: 1 } });
-  await assertFails(setDoc(monthRef(db("uid-b")), { counts: { [Q]: increment(-1) }, paper: Q }, { merge: true }));
-  await assertSucceeds(setDoc(monthRef(db("uid-b")), { counts: { [P]: increment(-1) }, paper: P }, { merge: true }));
-});
 test("month ids are checked", () => assertFails(interest("uid-b", "bob", P, true, { m: "2026-13" })));
 
 // A handle's interest

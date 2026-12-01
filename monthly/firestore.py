@@ -1,5 +1,5 @@
-"""Read what readers wrote to Firestore, through its public REST API (no credentials needed): a month's interest
-counts and the papers added to it. Which handle is interested in what is never read.
+"""Read the papers added to a month from Firestore, through its public REST API (no credentials needed). Interest is
+never read: it only orders the list.
 
 Once App Check is enforced on Firestore, every request needs an App Check token: the run gets one from the debug token
 in FIREBASE_APPCHECK_DEBUG_TOKEN (an Actions secret; README.md, App Check). Without that variable, requests go as before."""
@@ -52,12 +52,6 @@ def documents(project, path):
         token = data.get("nextPageToken")
         if not token:
             return out
-
-
-def read_counts(project, month):
-    """{paper id: handles interested in it} of one month; {} if nobody has been."""
-    doc = request("GET", url(project, f"months/{month}"), headers=headers(project), missing_ok=True)
-    return plain(doc.json().get("fields", {}).get("counts", {"mapValue": {}})) if doc else {}
 
 
 LIMIT = 200  # added papers a month: the add page shows the 200 oldest

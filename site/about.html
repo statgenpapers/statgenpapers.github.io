@@ -16,7 +16,7 @@
 <main class="prose">
 <h2>About StatGenPapers</h2>
 <p>Each month, StatGenPapers lists the statistical genetics papers that a model predicts readers will find of interest, out of
-about 2,000 new papers in journals and preprints. Anyone can add a paper the model missed; it shows a person icon.
+about 2,000 new papers in journals and preprints. Anyone can add a paper; it shows a person icon, and the model learns from it.
 The code is in the <a href="https://github.com/statgenpapers/statgenpapers.github.io">public repository</a>.</p>
 
 <h2>Where do the papers come from?</h2>
@@ -54,9 +54,9 @@ months before it:</p>
   <li>The title and abstract become a vector of 512 numbers from a small embedding model,
   <a href="https://huggingface.co/minishlab/potion-base-32M">potion-base-32M</a>.</li>
   <li>A logistic regression on the vector and the journal gives a raw score, calibrated into the Score.</li>
-  <li>The model is refitted before each list on the candidates of the 12 months before it: papers of interest are
+  <li>The model is refitted before each list on the candidates of the 12 months before it: papers someone added are
   positives, the rest negatives, and a month's weight halves every 6 months.</li>
-  <li>Interest (▲) re-orders the list at once but does not change the Score; the next month's model learns from it.</li>
+  <li>Interest (▲) re-orders the list at once; it changes neither the Score nor the model.</li>
 </ol>
 
 <h2>Who can see what I'm interested in?</h2>

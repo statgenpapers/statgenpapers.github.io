@@ -48,7 +48,7 @@
   <div id="listview">
   <div class="pick-head"><span class="title-head"><span id="list-month">Papers</span><a href="#" id="copy" class="icon" aria-label="Copy table" title="Copy the table: Journal, Short Name, Title, URL"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 2.5H4a1.5 1.5 0 0 0-1.5 1.5v7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a><a href="#" id="download" class="icon" aria-label="Download table" title="Download the table as a .tsv file"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span><span class="menu"><a href="#" id="score-help" class="dashed" aria-expanded="false" aria-controls="score-note" title="What is the score?">Score</a>
     <span id="score-note" class="popover score-note" hidden>The model's prediction of how likely a paper is of
-    interest, learned from past interest. Of papers scored 50%, about half were. Interest re-orders the list, not the Score.
+    interest, learned from the papers people added. Of papers scored 50%, about half were. Interest re-orders the list, not the Score.
     <a href="about.html">more</a></span></span></div>
   <ol id="list" class="list"></ol>
   </div>
@@ -69,7 +69,7 @@
       <div class="sub"><span class="meta"></span><a href="#" class="toggle dashed" aria-expanded="false">details</a></div>
       <div class="details" hidden></div>
     </div>
-    <span class="pick"><button type="button" class="added-icon" hidden title="Added manually" aria-label="Added manually"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.25 14c0-2.9 2.1-4.75 4.75-4.75S10.75 11.1 10.75 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13 5.5v5M10.5 8h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><span class="pct"></span></span>
+    <span class="pick"><button type="button" class="added-icon" hidden title="Added by someone" aria-label="Added by someone"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.25 14c0-2.9 2.1-4.75 4.75-4.75S10.75 11.1 10.75 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13 5.5v5M10.5 8h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><span class="pct"></span></span>
     <span class="own" hidden><a href="#" class="edit-own dashed" title="Edit the paper you added">edit</a><a href="#" class="remove-own dashed" title="Remove the paper you added">remove</a></span>
   </li>
 </template>

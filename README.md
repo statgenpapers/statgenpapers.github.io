@@ -1,18 +1,18 @@
 # StatGenPapers
 
 <https://statgenpapers.github.io> lists each month's statistical genetics papers with a Score of at least 30%: the
-model's estimate of the chance that a paper is of interest. Readers mark the papers they are interested in (▲) and
-add papers the model missed. It costs $0 and needs no monthly work.
+model's estimate of the chance that a paper is of interest. Readers mark the papers they are interested in (▲), which orders
+the list, and add papers, which the model learns from. It costs $0 and needs no monthly work.
 
 ## How it works
 
 1. **Monthly run.** On the 10th, `.github/workflows/monthly.yml` runs `python -m monthly`: it fetches last month's
-   ~2,000 candidates (`sources.toml`), refits the model, writes `site/data/YYYY-MM.json`, `data/counts.json` and
-   `data/model.json`, and deploys `site/`. Added papers show with a person icon once their month is listed. The 11th
+   ~2,000 candidates (`sources.toml`), refits the model, writes `site/data/YYYY-MM.json` and `data/model.json`,
+   and deploys `site/`. Added papers show with a person icon once their month is listed. The 11th
    to 14th retry a failed run; a source with no papers stops a run instead of shipping a list without it.
 2. **Model** (`monthly/train.py`): a `potion-base-32M` embedding of title and abstract plus the venue, through a
-   logistic regression on the pools of the 12 months before the list (weight halving every 6 months; papers of
-   interest positive). The pools are kept on the branch `training`.
+   logistic regression on the pools of the 12 months before the list (weight halving every 6 months; added papers
+   positive). Interest (▲) only orders the list; the model never reads it. The pools are kept on the branch `training`.
 3. **Site.** Plain HTML, CSS and JavaScript in `site/`. Interest and added papers live in Firestore, checked by
    `firebase/firestore.rules`; a browser signs in anonymously on its first write. Search runs in the browser over
    every month's file, with one read of `months/YYYY-MM` a month for the counts.
@@ -24,8 +24,8 @@ add papers the model missed. It costs $0 and needs no monthly work.
 | `months/YYYY-MM/submissions/{id}` | An added paper: journal, title, URL, short name, authors, abstract, date; no handle | Anyone |
 | `months/YYYY-MM/keys/{id}` | An added paper's key, also kept in its adder's `interests/{handle}`; an edit or removal must rewrite it | Nobody |
 
-A write changes one paper's interest and its count together; adding a paper gives it no interest (being added is the mark). Added papers can be changed, by a browser that knows the adder's handle, until the 15th
-of the next month. The handle `admin` holds the cold start and is frozen.
+A write changes one paper's interest and its count together; adding a paper gives it no interest. Added papers can be changed, by a browser that knows the adder's handle, until the 15th
+of the next month. The handle `admin` added the cold start's picks and is frozen.
 
 ## Common tasks
 
@@ -36,7 +36,8 @@ of the next month. The handle `admin` holds the cold start and is frozen.
 4. **Change the rules:** edit `firebase/firestore.rules`; after the checks below pass,
    `cd firebase && npx firebase deploy --only firestore:rules --project statgenpapers`.
 5. **Cold start** (done 2026-11-11): the lists of 2026-01..10 were built leak-free from private data, and their
-   marks written as the handle `admin`. Its scripts are in the git history before v0.1; `dev/backtest/` keeps the
+   picks written as papers added by the handle `admin` (until 2026-12-01 a pick the model listed was its interest
+   instead). The scripts are in the git history (before v0.1, and `dev/cold_start_to_added.py`); `dev/backtest/` keeps the
    backtest behind the About page.
 
 ## Checks
@@ -81,7 +82,7 @@ Done for the live site; recorded so it can be repeated.
 |---|---|
 | `sources.toml` | Sources, junk filter, cutoff |
 | `monthly/` | Monthly run: `fetch`, `dedupe`, `train`, `score`, `firestore`, `output` |
-| `data/` | `model.json`, the latest model; `counts.json`, each month's interest counts at the last run |
+| `data/` | `model.json`, the latest model |
 | `site/` | The website; `site/data/` has each month's list |
 | `firebase/` | Firestore rules and their tests |
 | `dev/` | Local only: `site_check.py`; `backtest/`, the numbers on the About page |

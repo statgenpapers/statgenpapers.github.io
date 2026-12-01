@@ -62,7 +62,7 @@ jobs:
           uv sync --locked
           uv run pytest -q
           uv run python -m monthly ${MONTH:+--month "$MONTH"}
-      - name: Commit the lists, the interest counts and the model
+      - name: Commit the lists and the model
         if: github.event_name != 'push'
         env:
           MONTH: ${{ inputs.month }}
@@ -70,7 +70,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data data/counts.json data/model.json
+          git add site/data data/model.json
           built=$(git diff --cached --name-only --diff-filter=A -- 'site/data/20*.json' | xargs -rn1 basename | sed 's/\.json$//' | xargs)
           git diff --cached --quiet || git commit -m "List for ${built:-$MONTH}"
           git log --oneline -1 && git show --stat HEAD | tail -n 5

@@ -65,11 +65,9 @@ def test_score_from_a_weights_file():
     np.testing.assert_allclose(linear(weights, emb, ["NG", "PNAS", "NG"]), [1.5, -1.0, -1.5])
 
 
-def test_interest_in_listed_papers_and_every_added_paper_are_the_labels():
-    listed = {"2026-01": [{"id": "a", "doi": "10.1/a", "title": "Listed A"}, {"id": "b", "doi": "10.1/b", "title": "Listed B"}]}
-    counts = {"2026-01": {"a": 2, "b": 0}, "2026-02": {"s1": 1, "s2": 0}, "2025-12": {"10.1_old": 1}}
-    subs = {"2026-02": {"s1": {"url": "https://example.org/x", "title": "An Added Paper!"}, "s2": {"url": "https://doi.org/10.1101/2026.02.01.000001", "title": "Unmarked"}}}
-    assert train.marked_keys(listed, counts, subs) == {"10.1/a", "listed a", "an added paper", "10.1101/2026.02.01.000001", "unmarked", "10.1_old"}
+def test_every_added_paper_and_only_added_papers_are_the_labels():
+    subs = {"2026-02": {"s1": {"url": "https://example.org/x", "title": "An Added Paper!"}, "s2": {"url": "https://doi.org/10.1101/2026.02.01.000001", "title": "Another"}}}
+    assert train.added_keys(subs) == {"an added paper", "10.1101/2026.02.01.000001", "another"}
 
 
 def test_monthly_fit_learns_marks_weighting_recent_months_more(tmp_path, monkeypatch):
@@ -99,23 +97,14 @@ def test_pick_chance_is_calibrated_and_monotone():
     assert 0 < p[0] < p[1] < p[2] < 1
 
 
-def test_reads_counts_and_added_papers_through_the_rest_api(monkeypatch):
-    month = {"fields": {"counts": {"mapValue": {"fields": {"p1": {"integerValue": "2"}, "p2": {"integerValue": "0"}}}},
-                        "paper": {"stringValue": "p1"}}}
+def test_reads_added_papers_through_the_rest_api(monkeypatch):
     subs = {"documents": [{"name": "projects/p/databases/(default)/documents/months/2026-10/submissions/s1", "fields": {
         "title": {"stringValue": "T"}, "url": {"stringValue": "https://doi.org/10.1/x"}, "journal": {"stringValue": "PNAS"},
         "short_name": {"stringValue": "PNAS_B_2026_T"}, "authors": {"arrayValue": {"values": [{"stringValue": "A. B"}]}},
         "created": {"timestampValue": "2026-10-01T00:00:00Z"}}}]}
     response = lambda data: type("R", (), {"json": lambda self: data})()
 
-    def request(method, url, missing_ok=False, **kw):
-        if url.endswith("/months/2026-09"):
-            assert missing_ok
-            return None  # no document: nobody has been interested in a paper of the month
-        return response(month if url.endswith("/months/2026-10") else subs)
-    monkeypatch.setattr(firestore, "request", request)
-    assert firestore.read_counts("p", "2026-10") == {"p1": 2, "p2": 0}
-    assert firestore.read_counts("p", "2026-09") == {}
+    monkeypatch.setattr(firestore, "request", lambda method, url, **kw: response(subs))
     assert firestore.read_submissions("p", "2026-10") == {"s1": {"title": "T", "url": "https://doi.org/10.1/x", "journal": "PNAS",
                                                                  "short_name": "PNAS_B_2026_T", "authors": ["A. B"], "abstract": "", "date": ""}}
 

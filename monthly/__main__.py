@@ -16,12 +16,12 @@ import numpy as np
 from . import ROOT
 from .dedupe import dedupe
 from .fetch import fetch_pool, full_authors, url_doi
-from .firestore import FIELDS, read_counts, read_submissions
+from .firestore import FIELDS, read_submissions
 from .output import paper_id, short_name
 from .score import embed, linear, load_model, probability
-from .train import POOLS, fit, index, marked_keys, month_at, save_pool
+from .train import POOLS, added_keys, fit, index, month_at, save_pool
 
-DATA, MODEL, COUNTS = ROOT / "site" / "data", ROOT / "data" / "model.json", ROOT / "data" / "counts.json"
+DATA, MODEL = ROOT / "site" / "data", ROOT / "data" / "model.json"
 
 
 def write_json(path, obj):
@@ -88,18 +88,12 @@ def build(month):
     weights = json.loads(MODEL.read_text())  # last month's model: its embedding model and calibration are kept
     listed = {p.stem: json.loads(p.read_text())["papers"] for p in sorted(DATA.glob("20??-??.json"))}
 
-    # Interest and added papers of every month with a list or a stored pool, and of the month in progress: the
-    # model's labels. The counts are kept in data/counts.json too.
-    project, counts, added = cfg["firestore_project"], {}, {}
-    for m in sorted(listed.keys() | {p.stem for p in POOLS.glob("20??-??.npz")} | {month}):
-        counts[m], added[m] = read_counts(project, m), read_submissions(project, m)
-    snapshot = {m: c for m, c in (json.loads(COUNTS.read_text()) if COUNTS.exists() else {}).items() if m not in counts}
-    snapshot |= {m: {pid: n for pid, n in c.items() if n > 0} for m, c in counts.items()}
-    write_json(COUNTS, {m: c for m, c in snapshot.items() if c})
+    # The papers added to every month with a list or a stored pool, and to the month in progress: the model's positives
+    project = cfg["firestore_project"]
+    added = {m: read_submissions(project, m) for m in sorted(listed.keys() | {p.stem for p in POOLS.glob("20??-??.npz")} | {month})}
     submitted = {url_doi(s["url"]) for subs in added.values() for s in subs.values()} - {""}
-    keys = marked_keys(listed, counts, added)
-    print(f"{len(counts)} months: {sum(n > 0 for c in counts.values() for n in c.values())} marked papers, "
-          f"{len(submitted)} submitted DOIs", flush=True)
+    keys = added_keys(added)
+    print(f"{len(added)} months: {sum(map(len, added.values()))} added papers, {len(submitted)} DOIs", flush=True)
 
     print(f"pool: {start} to {end}", flush=True)
     pool = fetch_pool(cfg, start.isoformat(), end.isoformat(), complete=end == last)
@@ -112,20 +106,19 @@ def build(month):
 
     # The model of this month: refitted on the pools of the 12 months before it
     model = load_model(weights)
-    # every added paper is a positive, with or without interest (monthly/train.py)
-    marked = {m: [(url_doi(s["url"]), s["title"], s) for s in subs.values()] for m, subs in added.items()}
-    marked = {m: [(doi, title, e) for (doi, title, _), e in zip(ps, embed(model, [s["title"] for *_, s in ps], [s["abstract"] for *_, s in ps]))]
-              for m, ps in marked.items() if ps}
+    positives = {m: [(url_doi(s["url"]), s["title"], s) for s in subs.values()] for m, subs in added.items()}
+    positives = {m: [(doi, title, e) for (doi, title, _), e in zip(ps, embed(model, [s["title"] for *_, s in ps], [s["abstract"] for *_, s in ps]))]
+                 for m, ps in positives.items() if ps}
     names = {j["key"] for j in cfg["journals"]} | {"Preprint"}
-    if refit := fit(month, names, keys, marked, base=weights):
+    if refit := fit(month, names, keys, positives, base=weights):
         weights = refit
         if not listed or month >= max(listed):  # a rerun of a past month leaves the current model as it is
             write_json(MODEL, weights)
         print(f"model refitted on {weights['train_months'][0]} to {weights['train_months'][-1]}: "
-              f"{weights['marked']} marked of {weights['papers']} papers", flush=True)
+              f"{weights['marked']} added of {weights['papers']} papers", flush=True)
     emb, venues = embed(model, [p.title for p in papers], [p.abstract for p in papers]), [p.venue for p in papers]
     score = linear(weights, emb, venues)
-    # the calibration's data: scores out of sample (this month's interest comes later), so only from a model refitted for it
+    # the calibration's data: scores out of sample (this month's added papers come later), so only from a model refitted for it
     save_pool(month, model, [p.doi for p in papers], [p.title for p in papers], [p.abstract for p in papers], venues, emb,
               score if refit else np.full(len(papers), np.nan))
     shown = np.array([p.doi not in submitted for p in papers])  # an added paper is listed as one, not twice

@@ -1,10 +1,10 @@
-"""The monthly model: refitted before each list on the pools of the 12 months before it, from the interest on the site.
+"""The monthly model: refitted before each list on the pools of the 12 months before it, from the papers added on the site.
 
-A pool paper marked on the site (any handle interested in it, on a list, in any month) or added by a reader is a
-positive; every other pool paper a negative, as if readers had looked through the whole pool. Adding a paper gives it no
-interest (since 2026-12-01): being added is the mark. An added paper found in no stored pool is one more positive, in the
-month it was added to. Month M of a model for month L weighs 0.5 ** (age / 6),
-age = L - M in months, 1 to 12: the setting the leak-free backtest of 2026-01..10 chose (dev/backtest/LOG.md).
+A pool paper added by someone (in any month; the cold start's picks are added papers of the handle admin) is a positive;
+every other pool paper a negative, as if readers had looked through the whole pool. Interest (▲) only orders the list:
+the model never reads it. An added paper found in no stored pool is one more positive, in the month it was added to.
+Month M of a model for month L weighs 0.5 ** (age / 6), age = L - M in months, 1 to 12: the setting the leak-free
+backtest of 2026-01..10 chose (dev/backtest/LOG.md).
 
 The Score is sigmoid(a + b·score). The model is fitted with balanced class weights, which ranks best but makes its own
 probability far too high, so a and b are refitted too, on the scores each stored month got from its own model (out of
@@ -24,11 +24,10 @@ import numpy as np
 
 from . import ROOT
 from .fetch import plain_title, url_doi
-from .output import paper_id
 
 POOLS = ROOT / "data" / "pools"
 WINDOW, HALF_LIFE = 12, 6  # months
-MIN_MARKED = 30  # fewer marked papers with an out-of-sample score: the calibration stays as it was
+MIN_MARKED = 30  # fewer added papers with an out-of-sample score: the calibration stays as it was
 
 index = lambda m: int(m[:4]) * 12 + int(m[5:7]) - 1
 month_at = lambda i: f"{i // 12}-{i % 12 + 1:02d}"
@@ -52,36 +51,22 @@ def load_pool(month):
         return {k: p[k] for k in p.files} | {"emb": p["emb"] * p["scale"].astype(float)}
 
 
-def marked_keys(listed, counts, submissions):
-    """DOIs and plain titles of every paper marked on the site: every added paper, and every paper with an interest
-    count above 0 (listed papers by id); interest in a paper no list has (any more: a month rebuilt, or the cold start's first
-    months) by its id, which `labels` matches to pool DOIs.
-    listed: {month: [paper]}; counts: {month: {paper id: count}}; submissions: {month: {submission id: paper}}."""
-    keys = set()
-    for m, c in counts.items():
-        ids, subs = {p["id"]: p for p in listed.get(m, [])}, submissions.get(m, {})
-        for pid in (pid for pid, n in c.items() if n > 0):
-            if pid in ids:
-                keys |= {ids[pid]["doi"], plain_title(ids[pid]["title"])}
-            elif pid in subs:
-                keys |= {url_doi(subs[pid]["url"]), plain_title(subs[pid]["title"])}
-            else:
-                keys.add(pid)
-    for subs in submissions.values():  # an added paper is a positive with or without interest
-        keys |= {k for s in subs.values() for k in (url_doi(s["url"]), plain_title(s["title"]))}
-    return keys - {""}
+def added_keys(submissions):
+    """DOIs and plain titles of every paper added on the site, which `labels` matches to pool papers.
+    submissions: {month: {submission id: paper}}."""
+    return {k for subs in submissions.values() for s in subs.values() for k in (url_doi(s["url"]), plain_title(s["title"]))} - {""}
 
 
 def labels(pool, keys):
-    """Which papers of a stored pool are marked: by DOI, plain title or paper id."""
+    """Which papers of a stored pool were added: by DOI or plain title."""
     keys = list(keys)
-    return np.isin(pool["doi"], keys) | np.isin(pool["title"], keys) | np.isin([paper_id(d) for d in pool["doi"]], keys)
+    return np.isin(pool["doi"], keys) | np.isin(pool["title"], keys)
 
 
 def fit(month, venue_names, keys, added=None, base=None):
     """Weights for month `month` ("2026-11") in the shape `score.linear` takes, or None if no pool is stored.
 
-    keys: marked_keys(); added: {month: [(doi, title, embedding)]} of the marked added papers; base: the current
+    keys: added_keys(); added: {month: [(doi, title, embedding)]} of the added papers; base: the current
     weights, whose model, calibration and text recipe are kept."""
     from sklearn.linear_model import LogisticRegression
 
@@ -96,14 +81,14 @@ def fit(month, venue_names, keys, added=None, base=None):
         X.append(np.hstack([p["emb"], p["venue"][:, None] == names]))
         y.append(labels(p, keys))
         w.append(np.full(len(p["doi"]), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
-    for m, papers in (added or {}).items():  # marked added papers no pool holds; no venue: they may come from any journal
+    for m, papers in (added or {}).items():  # added papers no pool holds; no venue: they may come from any journal
         emb = np.array([e for doi, title, e in papers if m in pools and not {doi, plain_title(title)} & found])
         if len(emb):
             X.append(np.hstack([emb, np.zeros((len(emb), len(names)))]))
             y.append(np.ones(len(emb), bool))
             w.append(np.full(len(emb), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
     X, y, w = np.vstack(X), np.concatenate(y), np.concatenate(w)
-    if y.sum() < MIN_MARKED:  # too few marked papers to learn from: the caller keeps its weights
+    if y.sum() < MIN_MARKED:  # too few added papers to learn from: the caller keeps its weights
         return None
     lr = LogisticRegression(C=1, class_weight="balanced", max_iter=300, tol=1e-3).fit(X, y, sample_weight=w)
     coef, k = lr.coef_[0], X.shape[1] - len(names)
@@ -117,7 +102,7 @@ def fit(month, venue_names, keys, added=None, base=None):
 
 def calibrate(month, keys, pools):
     """{"calibration": {a, b}} fitted (unpenalized, weighted by age) to the out-of-sample scores of the pools that have
-    them, or None with fewer than MIN_MARKED marked papers among them."""
+    them, or None with fewer than MIN_MARKED added papers among them."""
     from sklearn.linear_model import LogisticRegression
 
     scored = {m: p for m, p in pools.items() if "score" in p and np.isfinite(p["score"]).all()}  # the cold start's first months have none
