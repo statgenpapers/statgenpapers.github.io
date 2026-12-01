@@ -1294,13 +1294,12 @@ async function addPaper() {
       closeForm();
       return toast("Saved.");
     }
-    // the paper, without the adder's handle, its key, and the adder's interest in it with its count, in one batch
+    // the paper, without the adder's handle, its key, and the paper among the handle's added papers, in one batch;
+    // no interest: being added is the mark, and the paper sits among the model's by its Score
     const ref = fb.doc(fb.collection(db, "months", month, "submissions")), batch = fb.writeBatch(db), key = newKey();
     batch.set(ref, { ...paper, created: fb.serverTimestamp() });
     batch.set(keyRef(month, ref.id), { key });
-    batch.set(interestRef(month, handle), { papers: fb.arrayUnion(ref.id), added: fb.arrayUnion(ref.id), keys: { [ref.id]: key },
-      paper: ref.id }, { merge: true });
-    batch.set(fb.doc(db, "months", month), { counts: { [ref.id]: fb.increment(1) }, paper: ref.id }, { merge: true });
+    batch.set(interestRef(month, handle), { added: fb.arrayUnion(ref.id), keys: { [ref.id]: key }, paper: ref.id }, { merge: true });
     await batch.commit();
     closeForm();
     $("add-open").focus({ preventScroll: true });

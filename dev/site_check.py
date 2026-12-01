@@ -330,8 +330,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     os.utime(Path(tmp) / "data" / "index.json", (time.time() + 2,) * 2)  # the server dates files to the second: no stale 304
     for page in pages:
         page.goto(url)
-    dt = seen(added(b).locator(".count"), "1")
-    check("after its run, it is listed in both browsers, with its adder's interest", dt is not None)
+    dt = seen(added(b).locator(".count"), "0")
+    check("after its run, it is listed in both browsers, without interest (being added is the mark)", dt is not None)
     check("with its journal, the authors found for its DOI, its Score and the added icon, and no handle",
           added(b).locator(".source").inner_text().startswith("(Nature") and "Karczewski" in added(b).locator(".meta").inner_text()
           and added(b).locator(".pick").inner_text() == "42%" and added(b).locator(".added-icon").is_visible() and row(b, 4).locator(".added-icon").is_hidden()
@@ -341,7 +341,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
           seen(added(b).locator(".tip"), "Added manually, not by the model.") is not None)
     check("once listed, nobody can remove it, not even its handle",
           added(a).locator(".remove-own").is_hidden() and added(a).locator(".added-icon").is_visible())
-    added(a).locator(".up").click()  # take the adder's interest back
+    added(a).locator(".up").click()  # its adder may say it is interested, and take it back
+    seen(added(b).locator(".count"), "1")
+    added(a).locator(".up").click()
     seen(added(b).locator(".count"), "0")
 
     # back before the run (the month unlisted again): its submitter removes it from the next month's page
