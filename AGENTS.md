@@ -30,7 +30,7 @@ Read `README.md` before changing anything.
 - *Pool:* a month's ~2,000 candidates after the junk filter and dedupe.
 - *Monthly run:* `python -m monthly` (`monthly/`), started by `.github/workflows/monthly.yml` on the 10th; builds last
   month's list.
-- *Cold start:* the marks of 2025-11 to 2026-10, the first months the model learns from; on the site as the interest of
+- *Cold start:* the marks of 2025-11 to 2026-10, the first months the model learns from; on the site as the interest and added papers of
   `admin`, which the rules freeze (the login refuses it). The site and docs have no concept of a lab or picks.
 - *Shortlist:* the papers of a month's pool that the site lists.
 - *Venue:* internal key of a journal (`NG`) or `Preprint` for every preprint; never shown.

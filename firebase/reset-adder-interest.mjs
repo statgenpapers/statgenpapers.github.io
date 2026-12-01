@@ -1,7 +1,8 @@
 // One-off (2026-12-01): take back the interest that adding a paper used to give its adder automatically.
 // For every handle of one month, each paper in both its `added` and its `papers` loses that handle's interest and
-// one count; nothing else changes. Other readers' interest stays. Runs as the project owner, with the Firebase CLI's
-// login (`npx firebase login`), so the rules do not apply.
+// one count; nothing else changes. Other readers' interest stays. The handle admin too: the cold start's added papers
+// are marked by being added, like everyone's. Runs as the project owner, with the Firebase CLI's login
+// (`npx firebase login`), so the rules (which freeze admin) do not apply.
 //
 //   cd firebase && node reset-adder-interest.mjs 2026-11            # dry run: prints the changes, writes nothing
 //   cd firebase && node reset-adder-interest.mjs 2026-11 --apply    # saves the before state, then writes
@@ -45,7 +46,6 @@ const counts = Object.fromEntries(Object.entries(monthDoc?.fields?.counts?.mapVa
 const changes = [];  // [{ handle, name, updateTime, papers (after), ids }]
 for (const doc of handles) {
   const handle = doc.name.split("/").pop();
-  if (handle === "admin") continue;
   const papers = strings(doc.fields?.papers), added = new Set(strings(doc.fields?.added));
   const ids = papers.filter((p) => added.has(p));
   if (ids.length) changes.push({ handle, name: doc.name, updateTime: doc.updateTime, papers: papers.filter((p) => !added.has(p)), ids });
@@ -53,7 +53,7 @@ for (const doc of handles) {
 const n = changes.reduce((s, c) => s + c.ids.length, 0);
 console.log(`${month}: ${handles.length} handle documents; ${changes.length} handles, ${n} papers with their adder's interest`);
 for (const c of changes) for (const id of c.ids) console.log(`  ${id}: count ${counts[id] ?? 0} -> ${Math.max((counts[id] ?? 0) - 1, 0)}`);
-if (n > 30) throw new Error(`${n} papers: more than expected (about 23); nothing written`);
+if (changes.some((c) => c.ids.length > 100)) throw new Error("more papers than a handle may add (100); nothing written");
 if (!APPLY) { console.log("dry run: nothing written; add --apply to write"); process.exit(0); }
 
 const saved = `reset-adder-interest-${month}-before-${new Date().toISOString().replaceAll(":", "")}.json`;
