@@ -65,29 +65,26 @@ def test_score_from_a_weights_file():
     np.testing.assert_allclose(linear(weights, emb, ["NG", "PNAS", "NG"]), [1.5, -1.0, -1.5])
 
 
-def test_every_added_paper_and_only_added_papers_are_the_labels():
-    subs = {"2026-02": {"s1": {"url": "https://example.org/x", "title": "An Added Paper!"}, "s2": {"url": "https://doi.org/10.1101/2026.02.01.000001", "title": "Another"}}}
-    assert train.added_keys(subs) == {"an added paper", "10.1101/2026.02.01.000001", "another"}
-
-
-def test_monthly_fit_learns_marks_weighting_recent_months_more(tmp_path, monkeypatch):
+def test_monthly_fit_learns_added_papers_weighting_recent_months_more(tmp_path, monkeypatch):
     monkeypatch.setattr(train, "POOLS", tmp_path)
     rng, u = np.random.default_rng(0), np.eye(8)[0]
     model = type("M", (), {"tokenizer": type("T", (), {"encode_batch": lambda self, texts, add_special_tokens: [
         type("E", (), {"ids": [i % 5]})() for i, _ in enumerate(texts)]})()})()
     for i, m in enumerate(["2025-10", "2025-11", "2026-10"]):  # 2025-10 is 13 months before 2026-11: outside the window
-        marked = np.arange(200) < 20
-        emb = rng.normal(size=(200, 8)) * 0.3 + np.where(marked, 1, -1)[:, None] * u
+        positive = np.arange(200) < 20
+        emb = rng.normal(size=(200, 8)) * 0.3 + np.where(positive, 1, -1)[:, None] * u
         train.save_pool(m, model, [f"10.1/{m}-{j}" for j in range(200)], [f"T {m} {j}" for j in range(200)], [""] * 200, ["NG"] * 200,
-                        emb / np.linalg.norm(emb, axis=1, keepdims=True), np.where(marked, 2.0, -2.0) + rng.normal(size=200))
-    keys = {f"10.1/{m}-{j}" for m in ("2025-10", "2025-11", "2026-10") for j in range(20)}
-    w = train.fit("2026-11", {"NG", "Preprint"}, keys, base={"calibration": {"a": -3, "b": 1}})
-    assert w["train_months"] == ["2025-11", "2026-10"] and w["marked"] == 40
+                        emb / np.linalg.norm(emb, axis=1, keepdims=True), np.where(positive, 2.0, -2.0) + rng.normal(size=200))
+    # added papers: 20 a month found in the pools (by DOI, or by title), and one no pool holds
+    added = {m: [(f"10.1/{m}-{j}", "", None) if j % 2 else ("", f"T {m} {j}", None) for j in range(20)] for m in ("2025-10", "2025-11", "2026-10")}
+    added["2026-10"].append(("10.1/elsewhere", "Not in the pool", u))
+    w = train.fit("2026-11", {"NG", "Preprint"}, added, base={"calibration": {"a": -3, "b": 1}})
+    assert w["train_months"] == ["2025-11", "2026-10"] and w["added"] == 41
     up, down = linear(w, np.array([u, -u]), ["NG", "NG"])
     assert up > 0 > down
-    cal = w["calibration"]  # refitted on the stored scores: marked papers score higher, so b > 0
-    assert w["calibrated_on"] == {"months": ["2025-11", "2026-10"], "marked": 40} and cal["b"] > 0 and cal != {"a": -3, "b": 1}
-    assert train.fit("2027-11", {"NG"}, keys) is None  # no stored pool in the window: the caller keeps its weights
+    cal = w["calibration"]  # refitted on the stored scores: added papers score higher, so b > 0
+    assert w["calibrated_on"] == {"months": ["2025-11", "2026-10"], "added": 40} and cal["b"] > 0 and cal != {"a": -3, "b": 1}
+    assert train.fit("2027-11", {"NG"}, added) is None  # no stored pool in the window: the caller keeps its weights
 
 
 def test_pick_chance_is_calibrated_and_monotone():

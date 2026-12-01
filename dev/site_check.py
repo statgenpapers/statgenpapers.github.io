@@ -331,7 +331,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     for page in pages:
         page.goto(url)
     dt = seen(added(b).locator(".count"), "0")
-    check("after its run, it is listed in both browsers, without interest (being added is the mark)", dt is not None)
+    check("after its run, it is listed in both browsers, without interest (the model learns from it as added)", dt is not None)
     check("with its journal, the authors found for its DOI, its Score and the added icon, and no handle",
           added(b).locator(".source").inner_text().startswith("(Nature") and "Karczewski" in added(b).locator(".meta").inner_text()
           and added(b).locator(".pick").inner_text() == "42%" and added(b).locator(".added-icon").is_visible() and row(b, 4).locator(".added-icon").is_hidden()

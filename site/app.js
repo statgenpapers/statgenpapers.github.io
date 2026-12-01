@@ -24,8 +24,8 @@ const state = {
   months: [], month: null, data: null,
   counts: new Map(),  // paper id -> handles interested in it
   own: new Set(),     // papers the logged-in handle is interested in, this month
-  added: new Set(),   // papers the logged-in handle added to this month
-  keys: {},           // their keys (paper id -> key): the rules let an added paper be edited or removed only with its key
+  keys: {},           // the keys of the papers the logged-in handle added to this month (paper id -> key): the rules
+                      // let an added paper be edited or removed only with its key
   subs: [],           // papers added to the month in progress, on its page; a listed month's come with its data file
   handle: "",         // the reader's handle, lower case; "" when logged out
   view: "list",       // "list" (a month), "search", or "user" or "interested" (pages of the logged-in handle)
@@ -257,7 +257,7 @@ function updateRow(li, p) {
 }
 
 // A paper the logged-in handle added to the month in progress: it may edit or remove it until the run lists it
-const ownAdded = (p) => p.added && upcoming() && state.added.has(p.id) && Boolean(state.keys[p.id]);
+const ownAdded = (p) => p.added && upcoming() && Boolean(state.keys[p.id]);
 
 // The list: (1) shows at once, in the order last seen in this browser or else by score; (2) when counts
 // arrive or change, re-sorts at once: passed rows ease aside, a paper whose count changed fades in at
@@ -372,7 +372,6 @@ async function loadMonth(month) {
   const saved = readMarks(month);
   state.counts = saved?.counts ?? new Map();
   state.own = saved?.own ?? new Set();
-  state.added = new Set();
   state.keys = {};
   state.subs = saved?.subs ?? [];
   state.waiting = new Set(offline ? [] : ["counts", ...(state.handle ? ["own"] : []), ...(upcoming() ? ["subs"] : [])]);
@@ -432,7 +431,6 @@ function listenOwn() {
   stopOwn = fb.onSnapshot(interestRef(state.month, state.handle), LIVE, (snap) => {
     if (!fromServer("own", snap)) return;
     state.own = new Set(snap.get("papers") ?? []);
-    state.added = new Set(snap.get("added") ?? []);
     state.keys = snap.get("keys") ?? {};
     arrived("own");
     done();
@@ -611,7 +609,6 @@ function setHandle(handle) {
 // Another handle, or none: the month shown waits for that handle's interest
 function ownChanged() {
   state.own = new Set();
-  state.added = new Set();
   state.keys = {};
   listenOwn();
   render();
@@ -999,7 +996,7 @@ async function changeHandle(from, to) {
     batch.set(interestRef(m, to), d.data());
     batch.delete(d.ref);
     await batch.commit();
-    return (d.get("papers") ?? []).length;
+    return new Set([...(d.get("papers") ?? []), ...(d.get("added") ?? [])]).size;
   }));
   store("handleChange", null);
   return moved.reduce((a, b) => a + b, 0);
@@ -1299,7 +1296,7 @@ async function addPaper() {
       return toast("Saved.");
     }
     // the paper, without the adder's handle, its key, and the paper among the handle's added papers, in one batch;
-    // no interest: being added is the mark, and the paper sits among the model's by its Score
+    // no interest: the model learns from added papers, and the paper sits among the model's by its Score
     const ref = fb.doc(fb.collection(db, "months", month, "submissions")), batch = fb.writeBatch(db), key = newKey();
     batch.set(ref, { ...paper, created: fb.serverTimestamp() });
     batch.set(keyRef(month, ref.id), { key });

@@ -44,8 +44,8 @@ def warn(msg):
     print(f"::warning::{msg}" if os.environ.get("GITHUB_ACTIONS") else f"WARNING: {msg}", file=sys.stderr, flush=True)
 
 
-def request(method, url, tries=5, missing_ok=False, **kw):
-    """HTTP request with retries on network errors, 429 and 5xx; exits on failure. With missing_ok, a 404 gives None."""
+def request(method, url, tries=5, **kw):
+    """HTTP request with retries on network errors, 429 and 5xx; exits on failure."""
     global n_requests
     err = ""
     for attempt in range(tries):
@@ -57,8 +57,6 @@ def request(method, url, tries=5, missing_ok=False, **kw):
         else:
             if r.status_code == 200:
                 return r
-            if r.status_code == 404 and missing_ok:
-                return None
             err = f"HTTP {r.status_code}: {r.text[:300]}"
             if r.status_code in (400, 401, 403, 404, 414):
                 break

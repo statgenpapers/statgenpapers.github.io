@@ -11,7 +11,7 @@ rules_version = '2';
 //   A handle's interest in one month. Read by its exact handle only, never listed: the site shows only counts.
 //   Handles have no password, so any signed-in browser may write any handle's (the site writes the logged-in one's).
 //   A change adds or removes one paper, with its count in the same batch; or records a paper the handle added (no
-//   interest: being added is the mark) or removed. A new document may also hold the interest of a changed handle.
+//   interest: the model learns from added papers) or removed. A new document may also hold the interest of a changed handle.
 //   The handle admin is frozen.
 //
 // months/{YYYY-MM}/submissions/{id}: { journal, title, url, short_name, created, and optionally authors, abstract, date }

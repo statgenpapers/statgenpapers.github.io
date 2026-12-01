@@ -8,7 +8,7 @@ backtest of 2026-01..10 chose (dev/backtest/LOG.md).
 
 The Score is sigmoid(a + b·score). The model is fitted with balanced class weights, which ranks best but makes its own
 probability far too high, so a and b are refitted too, on the scores each stored month got from its own model (out of
-sample: before its interest), with the same months and weights. In the leak-free backtest this beat one unbalanced model
+sample: before its papers were added), with the same months and weights. In the leak-free backtest this beat one unbalanced model
 whose probability is the Score on both ranking (AUC 0.972 vs 0.969) and log loss (0.0331 vs 0.0337 at best).
 
 Each month's pool is stored in data/pools/YYYY-MM.npz: DOIs, plain titles, venue keys, the score its month's model
@@ -23,11 +23,11 @@ from datetime import date
 import numpy as np
 
 from . import ROOT
-from .fetch import plain_title, url_doi
+from .fetch import plain_title
 
 POOLS = ROOT / "data" / "pools"
 WINDOW, HALF_LIFE = 12, 6  # months
-MIN_MARKED = 30  # fewer added papers with an out-of-sample score: the calibration stays as it was
+MIN_ADDED = 30  # fewer added papers with an out-of-sample score: the calibration stays as it was
 
 index = lambda m: int(m[:4]) * 12 + int(m[5:7]) - 1
 month_at = lambda i: f"{i // 12}-{i % 12 + 1:02d}"
@@ -51,22 +51,16 @@ def load_pool(month):
         return {k: p[k] for k in p.files} | {"emb": p["emb"] * p["scale"].astype(float)}
 
 
-def added_keys(submissions):
-    """DOIs and plain titles of every paper added on the site, which `labels` matches to pool papers.
-    submissions: {month: {submission id: paper}}."""
-    return {k for subs in submissions.values() for s in subs.values() for k in (url_doi(s["url"]), plain_title(s["title"]))} - {""}
-
-
 def labels(pool, keys):
     """Which papers of a stored pool were added: by DOI or plain title."""
     keys = list(keys)
     return np.isin(pool["doi"], keys) | np.isin(pool["title"], keys)
 
 
-def fit(month, venue_names, keys, added=None, base=None):
+def fit(month, venue_names, added, base=None):
     """Weights for month `month` ("2026-11") in the shape `score.linear` takes, or None if no pool is stored.
 
-    keys: added_keys(); added: {month: [(doi, title, embedding)]} of the added papers; base: the current
+    added: {month: [(doi, title, embedding)]} of the papers added on the site; base: the current
     weights, whose model, calibration and text recipe are kept."""
     from sklearn.linear_model import LogisticRegression
 
@@ -74,6 +68,7 @@ def fit(month, venue_names, keys, added=None, base=None):
     pools = {m: load_pool(m) for m in months if (POOLS / f"{m}.npz").exists()}
     if not pools:
         return None
+    keys = {k for papers in added.values() for doi, title, _ in papers for k in (doi, plain_title(title))} - {""}
     found = set().union(*({*p["doi"].tolist(), *p["title"].tolist()} for p in pools.values())) - {""}
     names = np.array(sorted(venue_names))
     X, y, w = [], [], []
@@ -81,28 +76,28 @@ def fit(month, venue_names, keys, added=None, base=None):
         X.append(np.hstack([p["emb"], p["venue"][:, None] == names]))
         y.append(labels(p, keys))
         w.append(np.full(len(p["doi"]), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
-    for m, papers in (added or {}).items():  # added papers no pool holds; no venue: they may come from any journal
+    for m, papers in added.items():  # added papers no pool holds; no venue: they may come from any journal
         emb = np.array([e for doi, title, e in papers if m in pools and not {doi, plain_title(title)} & found])
         if len(emb):
             X.append(np.hstack([emb, np.zeros((len(emb), len(names)))]))
             y.append(np.ones(len(emb), bool))
             w.append(np.full(len(emb), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
     X, y, w = np.vstack(X), np.concatenate(y), np.concatenate(w)
-    if y.sum() < MIN_MARKED:  # too few added papers to learn from: the caller keeps its weights
+    if y.sum() < MIN_ADDED:  # too few added papers to learn from: the caller keeps its weights
         return None
     lr = LogisticRegression(C=1, class_weight="balanced", max_iter=300, tol=1e-3).fit(X, y, sample_weight=w)
     coef, k = lr.coef_[0], X.shape[1] - len(names)
     out = {key: base[key] for key in ("model", "revision", "text", "calibration") if base and key in base} | (calibrate(month, keys, pools) or {}) | {
         "bias": round(float(lr.intercept_[0]), 6), "embedding": coef[:k].round(6).tolist(),
         "venue": dict(zip(names.tolist(), coef[k:].round(6).tolist())), "trained": date.today().isoformat(),
-        "train_months": sorted(pools), "half_life_months": HALF_LIFE, "marked": int(y.sum()), "papers": len(y),
+        "train_months": sorted(pools), "half_life_months": HALF_LIFE, "added": int(y.sum()), "papers": len(y),
     }
     return out
 
 
 def calibrate(month, keys, pools):
     """{"calibration": {a, b}} fitted (unpenalized, weighted by age) to the out-of-sample scores of the pools that have
-    them, or None with fewer than MIN_MARKED added papers among them."""
+    them, or None with fewer than MIN_ADDED added papers among them."""
     from sklearn.linear_model import LogisticRegression
 
     scored = {m: p for m, p in pools.items() if "score" in p and np.isfinite(p["score"]).all()}  # the cold start's first months have none
@@ -111,9 +106,9 @@ def calibrate(month, keys, pools):
     s = np.concatenate([p["score"] for p in scored.values()]).astype(float)
     y = np.concatenate([labels(p, keys) for p in scored.values()])
     w = np.concatenate([np.full(len(p["doi"]), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)) for m, p in scored.items()])
-    if y.sum() < MIN_MARKED:
+    if y.sum() < MIN_ADDED:
         return None
     cal = LogisticRegression(C=np.inf, max_iter=1000).fit(s[:, None], y, sample_weight=w)
     return {"calibration": {"a": round(float(cal.intercept_[0]), 4), "b": round(float(cal.coef_[0, 0]), 4)},
-            "calibrated_on": {"months": sorted(scored), "marked": int(y.sum())}}
+            "calibrated_on": {"months": sorted(scored), "added": int(y.sum())}}
 

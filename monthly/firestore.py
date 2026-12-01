@@ -32,15 +32,9 @@ def url(project, path):
 
 
 def plain(value):
-    """A Firestore REST value as plain Python: {"integerValue": "3"} -> 3."""
+    """An added paper's Firestore REST value as plain Python: a string, or a list of strings (authors)."""
     (kind, v), = value.items()
-    if kind == "integerValue":
-        return int(v)
-    if kind == "arrayValue":
-        return [plain(x) for x in v.get("values", [])]
-    if kind == "mapValue":
-        return {k: plain(x) for k, x in v.get("fields", {}).items()}
-    return v
+    return [plain(x) for x in v.get("values", [])] if kind == "arrayValue" else v
 
 
 def documents(project, path):
