@@ -83,6 +83,7 @@ def test_monthly_fit_learns_added_papers_weighting_recent_months_more(tmp_path, 
     up, down = linear(w, np.array([u, -u]), ["NG", "NG"])
     assert up > 0 > down
     assert w["venue"]["Preprint"] > 0  # the one added paper no pool holds is a preprint: it counts as one
+    assert w["venue_scale"] in train.VENUE_SCALES and train.fit("2026-11", {"NG", "Preprint"}, added, scale=0.5)["venue_scale"] == 0.5
     cal = w["calibration"]  # refitted on the stored scores: added papers score higher, so b > 0
     assert w["calibrated_on"] == {"months": ["2025-11", "2026-10"], "added": 40} and cal["b"] > 0 and cal != {"a": -3, "b": 1}
     assert train.fit("2027-11", {"NG"}, added) is None  # no stored pool in the window: the caller keeps its weights

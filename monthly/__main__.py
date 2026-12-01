@@ -115,7 +115,7 @@ def build(month):
         if not listed or month >= max(listed):  # a rerun of a past month leaves the current model as it is
             write_json(MODEL, weights)
         print(f"model refitted on {weights['train_months'][0]} to {weights['train_months'][-1]}: "
-              f"{weights['added']} added of {weights['papers']} papers", flush=True)
+              f"{weights['added']} added of {weights['papers']} papers, venue scale {weights.get('venue_scale')} (CV AUC {weights.get('venue_scale_cv')})", flush=True)
     emb, venues = embed(model, [p.title for p in papers], [p.abstract for p in papers]), [p.venue for p in papers]
     score = linear(weights, emb, venues)
     # the calibration's data: scores out of sample (this month's added papers come later), so only from a model refitted for it
@@ -135,7 +135,10 @@ def build(month):
     # Added papers get a Score too: this month's all afresh, an earlier month's those it has no score for yet
     for m in sorted(m for m in added if m < month and m in listed):
         data = json.loads((DATA / f"{m}.json").read_text())
-        new = score_added(weights, model, cfg, {sid: s for sid, s in added[m].items() if sid not in data.get("added", {})})
+        unscored = {sid: s for sid, s in added[m].items() if sid not in data.get("added", {})}
+        # by the model of their own month, which has not learned from them (this month's model has)
+        own = (fit(m, names, positives, base=weights, scale=weights.get("venue_scale", 1.0)) or weights) if unscored else weights
+        new = score_added(own, model, cfg, unscored)
         write_json(DATA / f"{m}.json", data | {"added": data.get("added", {}) | new, "added_papers": added_papers(added[m])})
     write_json(DATA / f"{month}.json", {"month": month, "generated": date.today().isoformat(), "pool": len(papers),
                                          "papers": out, "added": score_added(weights, model, cfg, added.get(month, {})),

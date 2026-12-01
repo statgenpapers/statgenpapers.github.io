@@ -82,13 +82,17 @@ added papers (86 preprints), each with its venue in the evaluation; settings cho
 |---|---|---|---|---|---|
 | Before (added papers outside the pools without venue) | 0.968 | 134 | 183 | 12 | 78 / 86 |
 | Venue kept | 0.969 | 137 | 187 | 18 | 93 / 86 |
-| **+ a separate venue penalty (in use)** | 0.970 | 137 | 187 | 20 | 97 / 86 |
+| + a separate venue penalty, CV over all months | 0.970 | 137 | 187 | 20 | 97 / 86 |
+| **+ venue scale picked by each run's CV, and twins positive (in use)** | 0.970 | 133 | 186 | 24 | |
 | + standardized features, one penalty | 0.969 | 134 | 183 | 28 | 123 / 86 |
 | + venues shrunk to preprint / journal | 0.970 | 137 | 186 | 20 | 95 / 86 |
 | + that, preprint servers apart | 0.969 | 136 | 188 | 21 | 95 / 86 |
 | No venue | 0.944 | 78 | 122 | 36 | |
 
-Conclusion: the venue is kept for every added paper, and the venue columns enter the fit scaled by a fixed 0.5
-(`VENUE_SCALE`; a venue weight costs the penalty 4 times as much): time-split CV over 2025-12..2026-10 chose 0.5 from
-0.1, 0.2, 0.3, 0.5 and 1 (by mean AUC; month by month it picked 0.3 or 0.5). The other approaches were within noise.
-Preprint servers split apart weigh -0.3 to +0.2 around preprints as a whole: a preprint is a preprint.
+
+Conclusion: the venue is kept for every added paper. Each run picks the scale of the venue columns from 0.1, 0.2, 0.3,
+0.5 and 1 (`VENUE_SCALES`; the penalty on a venue weight is 1/s² times the text's) by time-split CV over its last 6
+stored months, each scored by a model of the months before it (mean AUC). For 2026-02..10 it picked 0.2 to 0.3, and 1
+for 2026-10 (by 0.0001). A pool paper with nearly the same text as an added one (cosine >= 0.95: 4 preprints whose
+journal version was added) is a positive too, no longer a negative that teaches "journal, not preprint". Preprint servers
+split apart weigh -0.3 to +0.2 around preprints as a whole: a preprint is a preprint.
