@@ -6,7 +6,8 @@ rules_version = '2';
 //   Public. A write moves one paper's count by one, never below the frozen interest of the handle admin (the cold
 //   start), or drops the count of an added paper removed in the same batch.
 //
-// months/{YYYY-MM}/interests/{handle}: { papers: [ids], added: [ids of papers the handle added], paper: "<id changed>" }
+// months/{YYYY-MM}/interests/{handle}: { papers: [ids], added: [ids of papers the handle added],
+//   keys: {id: key of a paper the handle added}, paper: "<id changed>" }
 //   A handle's interest in one month. Read by its exact handle only, never listed: the site shows only counts.
 //   Handles have no password, so any signed-in browser may write any handle's (the site writes the logged-in one's).
 //   A change adds or removes one paper, with its count in the same batch; a new document may also hold the interest
@@ -14,7 +15,12 @@ rules_version = '2';
 //
 // months/{YYYY-MM}/submissions/{id}: { journal, title, url, short_name, created, and optionally authors, abstract, date }
 //   A paper a reader added; it names no reader. Public. Added, edited and removed until the 15th of the next month:
-//   the monthly run lists the month on the 10th.
+//   the monthly run lists the month on the 10th. Edited and removed only with its key.
+//
+// months/{YYYY-MM}/keys/{id}: { key, at }
+//   An added paper's key: a random string made by the browser that adds it, kept in its handle's interest (keys) too.
+//   Never read. An edit or removal of the paper rewrites it, with the same key, in the same batch: only a browser
+//   that knows the adder's handle can, not anyone signed in.
 //
 // Everything else is closed.
 service cloud.firestore {
@@ -24,6 +30,7 @@ service cloud.firestore {
     function validPaper(p) { return p is string && p.matches('^[A-Za-z0-9._-]{1,150}$'); }
     function monthDoc(m) { return /databases/$(database)/documents/months/$(m); }
     function submission(m, id) { return /databases/$(database)/documents/months/$(m)/submissions/$(id); }
+    function keyDoc(m, id) { return /databases/$(database)/documents/months/$(m)/keys/$(id); }
     function adminInterest(m) { return /databases/$(database)/documents/months/$(m)/interests/admin; }
 
     match /months/{month} {
@@ -54,9 +61,10 @@ service cloud.firestore {
     }
     function mayWrite(h) { return h.matches('^[a-z0-9_]{2,20}$') && h != 'admin'; }
     function validInterest(d) {
-      return d.keys().hasOnly(['papers', 'added', 'paper'])
+      return d.keys().hasOnly(['papers', 'added', 'keys', 'paper'])
         && d.get('papers', []) is list && d.get('papers', []).size() <= 1000 && d.get('papers', []).join(',').size() <= 151000
         && d.get('added', []) is list && d.get('added', []).size() <= 100 && d.get('added', []).join(',').size() <= 4100
+        && d.get('keys', {}) is map && d.get('keys', {}).size() <= 100
         && (!('paper' in d) || validPaper(d.paper));
     }
     // One paper more or fewer, its count moved in the same batch; or a paper the handle added, created or removed with it
@@ -67,12 +75,13 @@ service cloud.firestore {
       let was = resource.data.get('papers', []).toSet();
       let added = request.resource.data.get('added', []).toSet();
       let wasAdded = resource.data.get('added', []).toSet();
-      return (added == wasAdded && papers == was.union(one) && !(p in was) && counted(m, p, 1))
+      return request.resource.data.get('keys', {}).diff(resource.data.get('keys', {})).affectedKeys().hasOnly([p])
+        && ((added == wasAdded && papers == was.union(one) && !(p in was) && counted(m, p, 1))
         || (added == wasAdded && papers == was.difference(one) && p in was && counted(m, p, -1))
         || (added == wasAdded.union(one) && !(p in wasAdded) && papers == was.union(one) && !(p in was)
           && !exists(submission(m, p)) && existsAfter(submission(m, p)) && counted(m, p, 1))
         || (added == wasAdded.difference(one) && p in wasAdded && papers == was.difference(one)
-          && !existsAfter(submission(m, p)));
+          && !existsAfter(submission(m, p))));
     }
     function counted(m, p, step) {
       let before = exists(monthDoc(m)) ? get(monthDoc(m)).data.get('counts', {}).get(p, 0) : 0;
@@ -82,12 +91,23 @@ service cloud.firestore {
     match /months/{month}/submissions/{id} {
       allow read: if true;
       allow create: if signedIn() && validMonth(month) && open(month) && id.matches('^[A-Za-z0-9]{1,40}$')
-        && validSubmission(request.resource.data) && request.resource.data.created == request.time;
-      allow update: if signedIn() && open(month) && validSubmission(request.resource.data)
+        && validSubmission(request.resource.data) && request.resource.data.created == request.time
+        && !exists(keyDoc(month, id)) && existsAfter(keyDoc(month, id));
+      allow update: if signedIn() && open(month) && validSubmission(request.resource.data) && keyed(month, id)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['journal', 'title', 'url', 'short_name', 'authors', 'abstract', 'date']);
-      allow delete: if signedIn() && open(month);
+      allow delete: if signedIn() && open(month) && keyed(month, id);
     }
+    // The paper's key was rewritten in this batch, which needs the key
+    function keyed(m, id) { return exists(keyDoc(m, id)) && getAfter(keyDoc(m, id)).data.get('at', null) == request.time; }
+
+    match /months/{month}/keys/{id} {
+      allow create: if signedIn() && validMonth(month) && open(month) && validKey(request.resource.data)
+        && !exists(submission(month, id)) && existsAfter(submission(month, id));
+      allow update: if signedIn() && open(month) && validKey(request.resource.data)
+        && request.resource.data.key == resource.data.key && request.resource.data.at == request.time;
+    }
+    function validKey(d) { return d.keys().hasOnly(['key', 'at']) && d.key is string && d.key.matches('^[A-Za-z0-9_-]{20,64}$'); }
     // until the 15th of the next month; the monthly run lists the month on the 10th
     function open(m) {
       let y = int(m.split('-')[0]);

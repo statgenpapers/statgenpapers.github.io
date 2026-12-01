@@ -22,9 +22,10 @@ add papers the model missed. It costs $0 and needs no monthly work.
 | `months/YYYY-MM` | `counts`: {paper id: number of handles interested} | Anyone |
 | `months/YYYY-MM/interests/{handle}` | The papers the handle is interested in and the ones it added | Its exact handle; never listed |
 | `months/YYYY-MM/submissions/{id}` | An added paper: journal, title, URL, short name, authors, abstract, date; no handle | Anyone |
+| `months/YYYY-MM/keys/{id}` | An added paper's key, also kept in its adder's `interests/{handle}`; an edit or removal must rewrite it | Nobody |
 
-A write changes one paper's interest and its count together. Added papers can be changed until the 15th of the next
-month. The handle `admin` holds the cold start and is frozen.
+A write changes one paper's interest and its count together. Added papers can be changed, by a browser that knows the adder's handle, until the 15th
+of the next month. The handle `admin` holds the cold start and is frozen.
 
 ## Common tasks
 
@@ -63,6 +64,16 @@ Done for the live site; recorded so it can be repeated.
    `statgenpapers.github.io`. Firestore in production mode, with the rules deployed as above.
 4. **API key** (Google Cloud console → Credentials → Browser key): websites `https://statgenpapers.github.io/*` and
    `http://127.0.0.1:8731/*` (the site check) only, so logging in fails elsewhere, such as in the preview.
+5. **App Check** (not on yet): it makes Firestore refuse requests that do not come from the site, so a script cannot
+   inflate counts. In order:
+   1. Register a reCAPTCHA v3 site key for `statgenpapers.github.io`; Firebase console → App Check → Apps → the web
+      app → reCAPTCHA v3, with its secret key. Put the site key in `APP_CHECK_KEY` in `site/app.js` and push.
+   2. App Check → Apps → the web app → Manage debug tokens → add one. Store it as the Actions secret
+      `FIREBASE_APPCHECK_DEBUG_TOKEN`, and pass it to the build step of `.github/workflows/monthly.yml` next to
+      `OPENALEX_API_KEY` (`FIREBASE_APPCHECK_DEBUG_TOKEN: ${{ secrets.FIREBASE_APPCHECK_DEBUG_TOKEN }}`): the monthly
+      run reads Firestore with it (`monthly/firestore.py`).
+   3. After a few days of App Check metrics showing nearly all requests verified, App Check → APIs → Cloud Firestore →
+      Enforce. Undo is Unenforce. Once enforced, the live `dev/site_check.py` no longer works; the emulator one does.
 
 ## Layout
 

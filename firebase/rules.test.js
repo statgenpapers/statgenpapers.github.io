@@ -12,6 +12,8 @@ const db = (uid) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedCo
 const monthRef = (d, m = M) => doc(d, "months", m);
 const interestRef = (d, handle, m = M) => doc(d, "months", m, "interests", handle);
 const subRef = (d, m = OPEN, id = SID) => doc(d, "months", m, "submissions", id);
+const keyRef = (d, m = OPEN, id = SID) => doc(d, "months", m, "keys", id);
+const KEY = "k3y0f0the0adder0abcdefgh";  // made by the adding browser, kept in its handle's interest
 const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
 async function count(m, p) {
   let n = 0;
@@ -29,18 +31,28 @@ function interest(uid, handle, p, on, { m = M, step = on ? 1 : -1, list = true, 
 const paper = (extra = {}) => ({ journal: "PNAS", title: "A paper the model missed", url: "https://doi.org/10.1073/pnas.1",
   short_name: "PNAS_Smith_2026_PaperPipelineMissed", created: serverTimestamp(), ...extra });
 // Add a paper: the paper, the adder's interest in it and its count, in one batch
-function addPaper(uid, handle, { m = OPEN, id = SID, extra = {}, list = true } = {}) {
+function addPaper(uid, handle, { m = OPEN, id = SID, extra = {}, list = true, key = KEY } = {}) {
   const d = db(uid), batch = writeBatch(d);
   batch.set(subRef(d, m, id), paper(extra));
-  if (list) batch.set(interestRef(d, handle, m), { papers: arrayUnion(id), added: arrayUnion(id), paper: id }, { merge: true });
+  if (key) batch.set(keyRef(d, m, id), { key });
+  if (list) batch.set(interestRef(d, handle, m), { papers: arrayUnion(id), added: arrayUnion(id), keys: { [id]: key }, paper: id }, { merge: true });
   batch.set(monthRef(d, m), { counts: { [id]: increment(1) }, paper: id }, { merge: true });
   return batch.commit();
 }
-function removePaper(uid, handle, { m = OPEN, id = SID, sub = true } = {}) {
+function removePaper(uid, handle, { m = OPEN, id = SID, sub = true, key = KEY } = {}) {
   const d = db(uid), batch = writeBatch(d);
   if (sub) batch.delete(subRef(d, m, id));
-  batch.set(interestRef(d, handle, m), { papers: arrayRemove(id), added: arrayRemove(id), paper: id }, { merge: true });
+  if (key) batch.set(keyRef(d, m, id), { key, at: serverTimestamp() });
+  batch.set(interestRef(d, handle, m), { papers: arrayRemove(id), added: arrayRemove(id), keys: { [id]: deleteField() }, paper: id },
+    { merge: true });
   batch.set(monthRef(d, m), { counts: { [id]: deleteField() }, paper: id }, { merge: true });
+  return batch.commit();
+}
+// Edit an added paper: the paper, with its key rewritten in the same batch
+function editPaper(uid, change, { m = OPEN, id = SID, key = KEY } = {}) {
+  const d = db(uid), batch = writeBatch(d);
+  batch.update(subRef(d, m, id), change);
+  if (key) batch.set(keyRef(d, m, id), { key, at: serverTimestamp() });
   return batch.commit();
 }
 
@@ -172,16 +184,38 @@ test("papers are added to a month until the 15th of the next", async () => {
   await assertFails(setDoc(subRef(db("uid-b"), CLOSED), paper()));
   await assertFails(setDoc(subRef(db(null)), paper()));
 });
-test("an added paper's content can be edited while its month is open; never its time", async () => {
+test("an added paper's content can be edited with its key while its month is open; never its time", async () => {
   await assertSucceeds(addPaper("uid-b", "bob"));
-  await assertSucceeds(updateDoc(subRef(db("uid-c")), { title: "Changed", date: "2026-10-05", abstract: "We show." }));
-  await assertSucceeds(updateDoc(subRef(db("uid-b")), { date: deleteField() }));
-  await assertFails(updateDoc(subRef(db(null)), { title: "Changed again" }));
+  await assertSucceeds(editPaper("uid-c", { title: "Changed", date: "2026-10-05", abstract: "We show." }));  // bob on another device
+  await assertSucceeds(editPaper("uid-b", { date: deleteField() }));
+  await assertFails(editPaper(null, { title: "Changed again" }));
   for (const change of [{ title: "" }, { date: "October" }, { url: "javascript:alert(1)" }, { created: new Date(0) }, { name: "bob" }]) {
-    await assertFails(updateDoc(subRef(db("uid-b")), change));
+    await assertFails(editPaper("uid-b", change));
   }
   await seed(`months/${CLOSED}/submissions/${SID}`, paper({ created: new Date(0) }));
-  await assertFails(updateDoc(subRef(db("uid-b"), CLOSED), { title: "Changed" }));
+  await seed(`months/${CLOSED}/keys/${SID}`, { key: KEY });
+  await assertFails(editPaper("uid-b", { title: "Changed" }, { m: CLOSED }));
+});
+test("without its key, an added paper cannot be edited or removed by anyone signed in", async () => {
+  await assertSucceeds(addPaper("uid-b", "bob"));
+  await assertFails(updateDoc(subRef(db("uid-b")), { title: "Changed" }));
+  await assertFails(deleteDoc(subRef(db("uid-b"))));
+  await assertFails(editPaper("uid-c", { title: "Changed" }, { key: "a0wrong0guess0abcdefghij" }));
+  const d = db("uid-c"), batch = writeBatch(d);  // nor by writing a key of its own
+  batch.delete(subRef(d));
+  batch.set(keyRef(d), { key: "a0wrong0guess0abcdefghij", at: serverTimestamp() });
+  await assertFails(batch.commit());
+  await assertFails(getDoc(keyRef(db("uid-b"))));  // keys are never read
+  await assertFails(getDocs(collection(db(null), "months", OPEN, "keys")));
+  assert((await getDoc(subRef(db(null)))).get("title") === "A paper the model missed");
+});
+test("an added paper comes with a new key, written once", async () => {
+  await assertFails(addPaper("uid-b", "bob", { key: "" }));
+  await assertFails(addPaper("uid-b", "bob", { key: "short" }));
+  await assertFails(setDoc(keyRef(db("uid-b")), { key: KEY }));  // a key without its paper
+  await assertSucceeds(addPaper("uid-b", "bob"));
+  await assertFails(setDoc(keyRef(db("uid-c")), { key: "a0wrong0guess0abcdefghij", at: serverTimestamp() }));
+  await assertFails(deleteDoc(keyRef(db("uid-c"))));
 });
 test("an added paper is removed with its count and from its adder's interest", async () => {
   await assertSucceeds(addPaper("uid-b", "bob"));
