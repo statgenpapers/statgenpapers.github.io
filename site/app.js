@@ -25,6 +25,7 @@ const state = {
   counts: new Map(),  // paper id -> handles interested in it
   own: new Set(),     // papers the logged-in handle is interested in, this month
   added: new Set(),   // papers the logged-in handle added to this month
+  keys: {},           // their keys (paper id -> key): the rules let an added paper be edited or removed only with its key
   subs: [],           // papers added to the month in progress, on its page; a listed month's come with its data file
   handle: "",         // the reader's handle, lower case; "" when logged out
   view: "list",       // "list" (a month), "search", or "user" or "interested" (pages of the logged-in handle)
@@ -106,6 +107,10 @@ const RESERVED = "admin";  // the cold start's handle, frozen by the rules
 const count = (id) => state.counts.get(id) ?? 0;
 const mine = (id) => state.own.has(id);
 const interestRef = (month, handle) => fb.doc(db, "months", month, "interests", handle);
+const keyRef = (month, id) => fb.doc(db, "months", month, "keys", id);  // an added paper's key: never read, only rewritten
+// A new added paper's key: random, kept in the adder's interest; an edit or removal rewrites it in the same batch
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b & 63]).join("");
+const proveKey = (batch, month, id) => batch.set(keyRef(month, id), { key: state.keys[id], at: fb.serverTimestamp() });
 
 // A handle's interest in a paper, or none any more: its list and the paper's count change in one batch
 function setInterest(month, handle, id, on) {
@@ -248,7 +253,7 @@ function updateRow(li, p) {
 }
 
 // A paper the logged-in handle added to the month in progress: it may edit or remove it until the run lists it
-const ownAdded = (p) => p.added && upcoming() && state.added.has(p.id);
+const ownAdded = (p) => p.added && upcoming() && state.added.has(p.id) && Boolean(state.keys[p.id]);
 
 // The list: (1) shows at once, in the order last seen in this browser or else by score; (2) when counts
 // arrive or change, re-sorts at once: passed rows ease aside, a paper whose count changed fades in at
@@ -364,6 +369,7 @@ async function loadMonth(month) {
   state.counts = saved?.counts ?? new Map();
   state.own = saved?.own ?? new Set();
   state.added = new Set();
+  state.keys = {};
   state.subs = saved?.subs ?? [];
   state.waiting = new Set(offline ? [] : ["counts", ...(state.handle ? ["own"] : []), ...(upcoming() ? ["subs"] : [])]);
   history.replaceState(null, "", `?month=${month}`);  // the latest month too: the address always names the month shown
@@ -423,6 +429,7 @@ function listenOwn() {
     if (!fromServer("own", snap)) return;
     state.own = new Set(snap.get("papers") ?? []);
     state.added = new Set(snap.get("added") ?? []);
+    state.keys = snap.get("keys") ?? {};
     arrived("own");
     done();
   }, (e) => { console.warn("interest", e); arrived("own"); done(); });
@@ -568,7 +575,9 @@ async function removeSubmission(p) {
   try {
     const batch = fb.writeBatch(db);
     batch.delete(fb.doc(db, "months", month, "submissions", p.id));
-    batch.set(interestRef(month, handle), { papers: fb.arrayRemove(p.id), added: fb.arrayRemove(p.id), paper: p.id }, { merge: true });
+    proveKey(batch, month, p.id);
+    batch.set(interestRef(month, handle), { papers: fb.arrayRemove(p.id), added: fb.arrayRemove(p.id), keys: { [p.id]: fb.deleteField() },
+      paper: p.id }, { merge: true });
     batch.set(fb.doc(db, "months", month), { counts: { [p.id]: fb.deleteField() }, paper: p.id }, { merge: true });
     await batch.commit();
   } catch (e) {
@@ -599,6 +608,7 @@ function setHandle(handle) {
 function ownChanged() {
   state.own = new Set();
   state.added = new Set();
+  state.keys = {};
   listenOwn();
   render();
 }
@@ -1276,15 +1286,20 @@ async function addPaper() {
     if (copy && form.anyway !== copy.message) return warnOnce(copy.message);
     if (!(await signedIn())) return;
     if (form.editing) {  // a field left empty is removed from the paper
-      await fb.updateDoc(fb.doc(db, "months", month, "submissions", form.editing),
+      const batch = fb.writeBatch(db);
+      batch.update(fb.doc(db, "months", month, "submissions", form.editing),
         { authors: fb.deleteField(), abstract: fb.deleteField(), date: fb.deleteField(), ...paper });
+      proveKey(batch, month, form.editing);
+      await batch.commit();
       closeForm();
       return toast("Saved.");
     }
-    // the paper, without the adder's handle, and the adder's interest in it with its count, in one batch
-    const ref = fb.doc(fb.collection(db, "months", month, "submissions")), batch = fb.writeBatch(db);
+    // the paper, without the adder's handle, its key, and the adder's interest in it with its count, in one batch
+    const ref = fb.doc(fb.collection(db, "months", month, "submissions")), batch = fb.writeBatch(db), key = newKey();
     batch.set(ref, { ...paper, created: fb.serverTimestamp() });
-    batch.set(interestRef(month, handle), { papers: fb.arrayUnion(ref.id), added: fb.arrayUnion(ref.id), paper: ref.id }, { merge: true });
+    batch.set(keyRef(month, ref.id), { key });
+    batch.set(interestRef(month, handle), { papers: fb.arrayUnion(ref.id), added: fb.arrayUnion(ref.id), keys: { [ref.id]: key },
+      paper: ref.id }, { merge: true });
     batch.set(fb.doc(db, "months", month), { counts: { [ref.id]: fb.increment(1) }, paper: ref.id }, { merge: true });
     await batch.commit();
     closeForm();
