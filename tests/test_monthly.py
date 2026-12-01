@@ -76,12 +76,13 @@ def test_monthly_fit_learns_added_papers_weighting_recent_months_more(tmp_path, 
         train.save_pool(m, model, [f"10.1/{m}-{j}" for j in range(200)], [f"T {m} {j}" for j in range(200)], [""] * 200, ["NG"] * 200,
                         emb / np.linalg.norm(emb, axis=1, keepdims=True), np.where(positive, 2.0, -2.0) + rng.normal(size=200))
     # added papers: 20 a month found in the pools (by DOI, or by title), and one no pool holds
-    added = {m: [(f"10.1/{m}-{j}", "", None) if j % 2 else ("", f"T {m} {j}", None) for j in range(20)] for m in ("2025-10", "2025-11", "2026-10")}
-    added["2026-10"].append(("10.1/elsewhere", "Not in the pool", u))
+    added = {m: [(f"10.1/{m}-{j}", "", None, "NG") if j % 2 else ("", f"T {m} {j}", None, "NG") for j in range(20)] for m in ("2025-10", "2025-11", "2026-10")}
+    added["2026-10"].append(("10.1/elsewhere", "Not in the pool", u, "Preprint"))
     w = train.fit("2026-11", {"NG", "Preprint"}, added, base={"calibration": {"a": -3, "b": 1}})
     assert w["train_months"] == ["2025-11", "2026-10"] and w["added"] == 41
     up, down = linear(w, np.array([u, -u]), ["NG", "NG"])
     assert up > 0 > down
+    assert w["venue"]["Preprint"] > 0  # the one added paper no pool holds is a preprint: it counts as one
     cal = w["calibration"]  # refitted on the stored scores: added papers score higher, so b > 0
     assert w["calibrated_on"] == {"months": ["2025-11", "2026-10"], "added": 40} and cal["b"] > 0 and cal != {"a": -3, "b": 1}
     assert train.fit("2027-11", {"NG"}, added) is None  # no stored pool in the window: the caller keeps its weights

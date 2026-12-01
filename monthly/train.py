@@ -2,7 +2,9 @@
 
 A pool paper added by someone (in any month; the cold start's picks are added papers of the handle admin) is a positive;
 every other pool paper a negative, as if readers had looked through the whole pool. Interest (▲) only orders the list:
-the model never reads it. An added paper found in no stored pool is one more positive, in the month it was added to.
+the model never reads it. An added paper found in no stored pool is one more positive, in the month it was added to,
+with its venue (Preprint, one of ours, or none): without it, the preprints among them (37 of 59) did not count as
+preprints, and preprints looked rarer to add than they are (dev/backtest/LOG.md, 2026-12-01).
 Month M of a model for month L weighs 0.5 ** (age / 6), age = L - M in months, 1 to 12: the setting the leak-free
 backtest of 2026-01..10 chose (dev/backtest/LOG.md).
 
@@ -60,7 +62,7 @@ def labels(pool, keys):
 def fit(month, venue_names, added, base=None):
     """Weights for month `month` ("2026-11") in the shape `score.linear` takes, or None if no pool is stored.
 
-    added: {month: [(doi, title, embedding)]} of the papers added on the site; base: the current
+    added: {month: [(doi, title, embedding, venue key or "")]} of the papers added on the site; base: the current
     weights, whose model, calibration and text recipe are kept."""
     from sklearn.linear_model import LogisticRegression
 
@@ -68,7 +70,7 @@ def fit(month, venue_names, added, base=None):
     pools = {m: load_pool(m) for m in months if (POOLS / f"{m}.npz").exists()}
     if not pools:
         return None
-    keys = {k for papers in added.values() for doi, title, _ in papers for k in (doi, plain_title(title))} - {""}
+    keys = {k for papers in added.values() for doi, title, *_ in papers for k in (doi, plain_title(title))} - {""}
     found = set().union(*({*p["doi"].tolist(), *p["title"].tolist()} for p in pools.values())) - {""}
     names = np.array(sorted(venue_names))
     X, y, w = [], [], []
@@ -76,10 +78,11 @@ def fit(month, venue_names, added, base=None):
         X.append(np.hstack([p["emb"], p["venue"][:, None] == names]))
         y.append(labels(p, keys))
         w.append(np.full(len(p["doi"]), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
-    for m, papers in added.items():  # added papers no pool holds; no venue: they may come from any journal
-        emb = np.array([e for doi, title, e in papers if m in pools and not {doi, plain_title(title)} & found])
-        if len(emb):
-            X.append(np.hstack([emb, np.zeros((len(emb), len(names)))]))
+    for m, papers in added.items():  # added papers no pool holds, with their venue (Preprint, a journal of ours, or none)
+        new = [(e, v) for doi, title, e, v in papers if m in pools and not {doi, plain_title(title)} & found]
+        if new:
+            emb, venues = np.array([e for e, v in new]), np.array([v for e, v in new])
+            X.append(np.hstack([emb, venues[:, None] == names]))
             y.append(np.ones(len(emb), bool))
             w.append(np.full(len(emb), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
     X, y, w = np.vstack(X), np.concatenate(y), np.concatenate(w)

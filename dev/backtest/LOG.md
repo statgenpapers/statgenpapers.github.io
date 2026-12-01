@@ -70,3 +70,23 @@ leak-free, 2026-01..10 (239 picks; 271 of the 486 pool picks were added).
 Conclusion: no weight helps beyond noise (3 picks in 10 months at best, months mixed); added papers stay at
 weight 1. Of the 199 papers added 2026-01..10, 32 are in no stored pool: 23 preprints (9 bioRxiv
 bioinformatics, the rest spread over 8 categories), 5 PNAS, 2 Science, 1 JACC, 1 Nat Genet.
+
+## Preprints and the venue weight (2026-12-01)
+
+Preprints, Zenodo included, scored low: an on-topic preprint got about -3 from its venue (Nat Genet +2.9). One cause
+was a bug: the added papers no pool holds trained with no venue, and 37 of those 59 are preprints, so preprints looked
+rarer to add than they are. Now they keep their venue. Leak-free, models for 2026-01..10 on the stored pools, 333
+added papers (86 preprints), each with its venue in the evaluation; settings chosen by time-split CV on earlier months:
+
+| Setting | Mean AUC | Top 25 | Top 50 | Preprints in top 50 | Preprint adds, predicted / actual |
+|---|---|---|---|---|---|
+| Before (added papers outside the pools without venue) | 0.968 | 134 | 183 | 12 | 78 / 86 |
+| **Venue kept (in use)** | 0.969 | 137 | 187 | 18 | 93 / 86 |
+| + a separate venue penalty (CV: 4-11 times the text's) | 0.970 | 137 | 187 | 20 | 97 / 86 |
+| + standardized features, one penalty | 0.969 | 134 | 183 | 28 | 123 / 86 |
+| + venues shrunk to preprint / journal | 0.970 | 137 | 186 | 20 | 95 / 86 |
+| + that, preprint servers apart | 0.969 | 136 | 188 | 21 | 95 / 86 |
+| No venue | 0.944 | 78 | 122 | 36 | |
+
+Conclusion: the venue is kept for every added paper; the rest is within noise (1-4 papers), so the single penalty stays.
+Preprint servers split apart weigh -0.3 to +0.2 around preprints as a whole: a preprint is a preprint.

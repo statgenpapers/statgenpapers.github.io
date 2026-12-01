@@ -106,7 +106,8 @@ def build(month):
     # The model of this month: refitted on the pools of the 12 months before it
     model = load_model(weights)
     positives = {m: list(zip([url_doi(s["url"]) for s in subs.values()], [s["title"] for s in subs.values()],
-                             embed(model, [s["title"] for s in subs.values()], [s["abstract"] for s in subs.values()])))
+                             embed(model, [s["title"] for s in subs.values()], [s["abstract"] for s in subs.values()]),
+                             [added_venue(cfg, s) for s in subs.values()]))
                  for m, subs in added.items() if subs}
     names = {j["key"] for j in cfg["journals"]} | {"Preprint"}
     if refit := fit(month, names, positives, base=weights):
