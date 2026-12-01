@@ -4,7 +4,8 @@ A pool paper added by someone (in any month; the cold start's picks are added pa
 every other pool paper a negative, as if readers had looked through the whole pool. Interest (▲) only orders the list:
 the model never reads it. An added paper found in no stored pool is one more positive, in the month it was added to,
 with its venue (Preprint, one of ours, or none): without it, the preprints among them (37 of 59) did not count as
-preprints, and preprints looked rarer to add than they are (dev/backtest/LOG.md, 2026-12-01).
+preprints, and preprints looked rarer to add than they are. Venue weights are held back more than the text's
+(VENUE_SCALE): a 0/1 column cost the penalty far less than a text dimension (~0.04) (dev/backtest/LOG.md, 2026-12-01).
 Month M of a model for month L weighs 0.5 ** (age / 6), age = L - M in months, 1 to 12: the setting the leak-free
 backtest of 2026-01..10 chose (dev/backtest/LOG.md).
 
@@ -29,6 +30,9 @@ from .fetch import plain_title
 
 POOLS = ROOT / "data" / "pools"
 WINDOW, HALF_LIFE = 12, 6  # months
+# Venue columns enter the fit as 0.5 instead of 1, so a venue weight costs the penalty 4 times as much as before: fixed,
+# chosen by time-split CV over 2025-12..2026-10 from 0.1, 0.2, 0.3, 0.5, 1 (dev/backtest/LOG.md, 2026-12-01)
+VENUE_SCALE = 0.5
 MIN_ADDED = 30  # fewer added papers with an out-of-sample score: the calibration stays as it was
 
 index = lambda m: int(m[:4]) * 12 + int(m[5:7]) - 1
@@ -75,14 +79,14 @@ def fit(month, venue_names, added, base=None):
     names = np.array(sorted(venue_names))
     X, y, w = [], [], []
     for m, p in pools.items():
-        X.append(np.hstack([p["emb"], p["venue"][:, None] == names]))
+        X.append(np.hstack([p["emb"], (p["venue"][:, None] == names) * VENUE_SCALE]))
         y.append(labels(p, keys))
         w.append(np.full(len(p["doi"]), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
     for m, papers in added.items():  # added papers no pool holds, with their venue (Preprint, a journal of ours, or none)
         new = [(e, v) for doi, title, e, v in papers if m in pools and not {doi, plain_title(title)} & found]
         if new:
             emb, venues = np.array([e for e, v in new]), np.array([v for e, v in new])
-            X.append(np.hstack([emb, venues[:, None] == names]))
+            X.append(np.hstack([emb, (venues[:, None] == names) * VENUE_SCALE]))
             y.append(np.ones(len(emb), bool))
             w.append(np.full(len(emb), 0.5 ** ((index(month) - index(m)) / HALF_LIFE)))
     X, y, w = np.vstack(X), np.concatenate(y), np.concatenate(w)
@@ -92,7 +96,7 @@ def fit(month, venue_names, added, base=None):
     coef, k = lr.coef_[0], X.shape[1] - len(names)
     out = {key: base[key] for key in ("model", "revision", "text", "calibration") if base and key in base} | (calibrate(month, keys, pools) or {}) | {
         "bias": round(float(lr.intercept_[0]), 6), "embedding": coef[:k].round(6).tolist(),
-        "venue": dict(zip(names.tolist(), coef[k:].round(6).tolist())), "trained": date.today().isoformat(),
+        "venue": dict(zip(names.tolist(), (coef[k:] * VENUE_SCALE).round(6).tolist())), "trained": date.today().isoformat(),
         "train_months": sorted(pools), "half_life_months": HALF_LIFE, "added": int(y.sum()), "papers": len(y),
     }
     return out

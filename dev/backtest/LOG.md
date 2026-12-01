@@ -81,12 +81,14 @@ added papers (86 preprints), each with its venue in the evaluation; settings cho
 | Setting | Mean AUC | Top 25 | Top 50 | Preprints in top 50 | Preprint adds, predicted / actual |
 |---|---|---|---|---|---|
 | Before (added papers outside the pools without venue) | 0.968 | 134 | 183 | 12 | 78 / 86 |
-| **Venue kept (in use)** | 0.969 | 137 | 187 | 18 | 93 / 86 |
-| + a separate venue penalty (CV: 4-11 times the text's) | 0.970 | 137 | 187 | 20 | 97 / 86 |
+| Venue kept | 0.969 | 137 | 187 | 18 | 93 / 86 |
+| **+ a separate venue penalty (in use)** | 0.970 | 137 | 187 | 20 | 97 / 86 |
 | + standardized features, one penalty | 0.969 | 134 | 183 | 28 | 123 / 86 |
 | + venues shrunk to preprint / journal | 0.970 | 137 | 186 | 20 | 95 / 86 |
 | + that, preprint servers apart | 0.969 | 136 | 188 | 21 | 95 / 86 |
 | No venue | 0.944 | 78 | 122 | 36 | |
 
-Conclusion: the venue is kept for every added paper; the rest is within noise (1-4 papers), so the single penalty stays.
+Conclusion: the venue is kept for every added paper, and the venue columns enter the fit scaled by a fixed 0.5
+(`VENUE_SCALE`; a venue weight costs the penalty 4 times as much): time-split CV over 2025-12..2026-10 chose 0.5 from
+0.1, 0.2, 0.3, 0.5 and 1 (by mean AUC; month by month it picked 0.3 or 0.5). The other approaches were within noise.
 Preprint servers split apart weigh -0.3 to +0.2 around preprints as a whole: a preprint is a preprint.
