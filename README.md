@@ -24,7 +24,7 @@ add papers the model missed. It costs $0 and needs no monthly work.
 | `months/YYYY-MM/submissions/{id}` | An added paper: journal, title, URL, short name, authors, abstract, date; no handle | Anyone |
 | `months/YYYY-MM/keys/{id}` | An added paper's key, also kept in its adder's `interests/{handle}`; an edit or removal must rewrite it | Nobody |
 
-A write changes one paper's interest and its count together. Added papers can be changed, by a browser that knows the adder's handle, until the 15th
+A write changes one paper's interest and its count together; adding a paper gives it no interest (being added is the mark). Added papers can be changed, by a browser that knows the adder's handle, until the 15th
 of the next month. The handle `admin` holds the cold start and is frozen.
 
 ## Common tasks

@@ -112,7 +112,8 @@ def build(month):
 
     # The model of this month: refitted on the pools of the 12 months before it
     model = load_model(weights)
-    marked = {m: [(url_doi(s["url"]), s["title"], s) for sid, s in subs.items() if counts[m].get(sid, 0) > 0] for m, subs in added.items()}
+    # every added paper is a positive, with or without interest (monthly/train.py)
+    marked = {m: [(url_doi(s["url"]), s["title"], s) for s in subs.values()] for m, subs in added.items()}
     marked = {m: [(doi, title, e) for (doi, title, _), e in zip(ps, embed(model, [s["title"] for *_, s in ps], [s["abstract"] for *_, s in ps]))]
               for m, ps in marked.items() if ps}
     names = {j["key"] for j in cfg["journals"]} | {"Preprint"}

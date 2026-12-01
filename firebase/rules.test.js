@@ -30,13 +30,14 @@ function interest(uid, handle, p, on, { m = M, step = on ? 1 : -1, list = true, 
 }
 const paper = (extra = {}) => ({ journal: "PNAS", title: "A paper the model missed", url: "https://doi.org/10.1073/pnas.1",
   short_name: "PNAS_Smith_2026_PaperPipelineMissed", created: serverTimestamp(), ...extra });
-// Add a paper: the paper, the adder's interest in it and its count, in one batch
-function addPaper(uid, handle, { m = OPEN, id = SID, extra = {}, list = true, key = KEY } = {}) {
+// Add a paper: the paper, its key, and the paper among the adder's added papers (no interest, no count), in one batch
+function addPaper(uid, handle, { m = OPEN, id = SID, extra = {}, list = true, key = KEY, interest = false } = {}) {
   const d = db(uid), batch = writeBatch(d);
   batch.set(subRef(d, m, id), paper(extra));
   if (key) batch.set(keyRef(d, m, id), { key });
-  if (list) batch.set(interestRef(d, handle, m), { papers: arrayUnion(id), added: arrayUnion(id), keys: { [id]: key }, paper: id }, { merge: true });
-  batch.set(monthRef(d, m), { counts: { [id]: increment(1) }, paper: id }, { merge: true });
+  if (list) batch.set(interestRef(d, handle, m), { ...(interest ? { papers: arrayUnion(id) } : {}), added: arrayUnion(id),
+    keys: { [id]: key }, paper: id }, { merge: true });
+  if (interest) batch.set(monthRef(d, m), { counts: { [id]: increment(1) }, paper: id }, { merge: true });
   return batch.commit();
 }
 function removePaper(uid, handle, { m = OPEN, id = SID, sub = true, key = KEY } = {}) {
@@ -151,12 +152,16 @@ test("a handle's interest cannot be written over another's", async () => {
 });
 
 // Added papers
-test("a paper is added with the adder's interest and its count", async () => {
+test("a paper is added without interest: being added is the mark; its adder may then say it is interested", async () => {
   await assertSucceeds(addPaper("uid-b", "bob"));
-  assert(await count(OPEN, SID) === 1);
+  assert(await count(OPEN, SID) === 0);
   await assertSucceeds(addPaper("uid-b", "carol", { id: "Second0paper" }));  // a handle's first write of the month
   await assertSucceeds(addPaper("uid-b", "carol", { id: "Third0paper" }));  // and a later one
+  await assertSucceeds(interest("uid-b", "carol", "Third0paper", true, { m: OPEN }));
   assert(await count(OPEN, "Third0paper") === 1);
+  await assertSucceeds(removePaper("uid-b", "carol", { id: "Third0paper" }));  // with its adder's interest
+  await assertSucceeds(removePaper("uid-b", "carol", { id: "Second0paper" }));  // and without
+  assert(await count(OPEN, "Third0paper") === 0);
 });
 test("an added paper's interest and count need the paper", async () => {
   await assertSucceeds(interest("uid-b", "bob", Q, true, { m: OPEN }));
@@ -220,7 +225,7 @@ test("an added paper comes with a new key, written once", async () => {
 test("an added paper is removed with its count and from its adder's interest", async () => {
   await assertSucceeds(addPaper("uid-b", "bob"));
   await assertSucceeds(interest("uid-a", "alice", SID, true, { m: OPEN }));
-  await assertFails(removePaper("uid-b", "alice"));  // only by the handle that added it
+  await assertFails(removePaper("uid-b", "alice", { key: "a0wrong0guess0abcdefghij" }));  // only with its key, which its handle holds
   await assertSucceeds(removePaper("uid-c", "bob"));
   assert((await getDoc(subRef(db(null)))).exists() === false);
   assert(await count(OPEN, SID) === 0);

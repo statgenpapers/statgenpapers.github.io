@@ -65,11 +65,11 @@ def test_score_from_a_weights_file():
     np.testing.assert_allclose(linear(weights, emb, ["NG", "PNAS", "NG"]), [1.5, -1.0, -1.5])
 
 
-def test_interest_in_listed_and_added_papers_is_the_labels():
+def test_interest_in_listed_papers_and_every_added_paper_are_the_labels():
     listed = {"2026-01": [{"id": "a", "doi": "10.1/a", "title": "Listed A"}, {"id": "b", "doi": "10.1/b", "title": "Listed B"}]}
     counts = {"2026-01": {"a": 2, "b": 0}, "2026-02": {"s1": 1, "s2": 0}, "2025-12": {"10.1_old": 1}}
-    subs = {"2026-02": {"s1": {"url": "https://example.org/x", "title": "An Added Paper!"}, "s2": {"url": "https://doi.org/10.1/c", "title": "Unmarked"}}}
-    assert train.marked_keys(listed, counts, subs) == {"10.1/a", "listed a", "an added paper", "10.1_old"}
+    subs = {"2026-02": {"s1": {"url": "https://example.org/x", "title": "An Added Paper!"}, "s2": {"url": "https://doi.org/10.1101/2026.02.01.000001", "title": "Unmarked"}}}
+    assert train.marked_keys(listed, counts, subs) == {"10.1/a", "listed a", "an added paper", "10.1101/2026.02.01.000001", "unmarked", "10.1_old"}
 
 
 def test_monthly_fit_learns_marks_weighting_recent_months_more(tmp_path, monkeypatch):

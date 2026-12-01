@@ -1,8 +1,9 @@
 """The monthly model: refitted before each list on the pools of the 12 months before it, from the interest on the site.
 
-A pool paper marked on the site (any handle interested in it, on a list or added, in any month) is a positive; every
-other pool paper a negative, as if readers had looked through the whole pool. A marked added paper found in no stored
-pool is one more positive, in the month it was added to. Month M of a model for month L weighs 0.5 ** (age / 6),
+A pool paper marked on the site (any handle interested in it, on a list, in any month) or added by a reader is a
+positive; every other pool paper a negative, as if readers had looked through the whole pool. Adding a paper gives it no
+interest (since 2026-12-01): being added is the mark. An added paper found in no stored pool is one more positive, in the
+month it was added to. Month M of a model for month L weighs 0.5 ** (age / 6),
 age = L - M in months, 1 to 12: the setting the leak-free backtest of 2026-01..10 chose (dev/backtest/LOG.md).
 
 The Score is sigmoid(a + b·score). The model is fitted with balanced class weights, which ranks best but makes its own
@@ -52,8 +53,8 @@ def load_pool(month):
 
 
 def marked_keys(listed, counts, submissions):
-    """DOIs and plain titles of every paper marked on the site (interest count above 0): listed papers by id, added
-    papers by submission id; interest in a paper no list has (any more: a month rebuilt, or the cold start's first
+    """DOIs and plain titles of every paper marked on the site: every added paper, and every paper with an interest
+    count above 0 (listed papers by id); interest in a paper no list has (any more: a month rebuilt, or the cold start's first
     months) by its id, which `labels` matches to pool DOIs.
     listed: {month: [paper]}; counts: {month: {paper id: count}}; submissions: {month: {submission id: paper}}."""
     keys = set()
@@ -66,6 +67,8 @@ def marked_keys(listed, counts, submissions):
                 keys |= {url_doi(subs[pid]["url"]), plain_title(subs[pid]["title"])}
             else:
                 keys.add(pid)
+    for subs in submissions.values():  # an added paper is a positive with or without interest
+        keys |= {k for s in subs.values() for k in (url_doi(s["url"]), plain_title(s["title"]))}
     return keys - {""}
 
 
