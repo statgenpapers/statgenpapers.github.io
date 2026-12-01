@@ -110,7 +110,8 @@ const interestRef = (month, handle) => fb.doc(db, "months", month, "interests", 
 const keyRef = (month, id) => fb.doc(db, "months", month, "keys", id);  // an added paper's key: never read, only rewritten
 // A new added paper's key: random, kept in the adder's interest; an edit or removal rewrites it in the same batch
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b & 63]).join("");
-const proveKey = (batch, month, id) => batch.set(keyRef(month, id), { key: state.keys[id], at: fb.serverTimestamp() });
+// proof: the key with a new nonce each time, since a write that leaves out `key` would keep the stored one
+const proveKey = (batch, month, id) => batch.set(keyRef(month, id), { key: state.keys[id], at: fb.serverTimestamp(), proof: `${state.keys[id]}.${newKey()}` });
 
 // A handle's interest in a paper, or none any more: its list and the paper's count change in one batch
 function setInterest(month, handle, id, on) {

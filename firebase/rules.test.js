@@ -43,7 +43,7 @@ function addPaper(uid, handle, { m = OPEN, id = SID, extra = {}, list = true, ke
 function removePaper(uid, handle, { m = OPEN, id = SID, sub = true, key = KEY } = {}) {
   const d = db(uid), batch = writeBatch(d);
   if (sub) batch.delete(subRef(d, m, id));
-  if (key) batch.set(keyRef(d, m, id), { key, at: serverTimestamp() });
+  if (key) batch.set(keyRef(d, m, id), { key, at: serverTimestamp(), proof: `${key}.${Math.random().toString(36).slice(2)}` });
   batch.set(interestRef(d, handle, m), { papers: arrayRemove(id), added: arrayRemove(id), keys: { [id]: deleteField() }, paper: id },
     { merge: true });
   batch.set(monthRef(d, m), { counts: { [id]: deleteField() }, paper: id }, { merge: true });
@@ -53,7 +53,7 @@ function removePaper(uid, handle, { m = OPEN, id = SID, sub = true, key = KEY } 
 function editPaper(uid, change, { m = OPEN, id = SID, key = KEY } = {}) {
   const d = db(uid), batch = writeBatch(d);
   batch.update(subRef(d, m, id), change);
-  if (key) batch.set(keyRef(d, m, id), { key, at: serverTimestamp() });
+  if (key) batch.set(keyRef(d, m, id), { key, at: serverTimestamp(), proof: `${key}.${Math.random().toString(36).slice(2)}` });
   return batch.commit();
 }
 
@@ -210,6 +210,18 @@ test("without its key, an added paper cannot be edited or removed by anyone sign
   batch.delete(subRef(d));
   batch.set(keyRef(d), { key: "a0wrong0guess0abcdefghij", at: serverTimestamp() });
   await assertFails(batch.commit());
+  for (const write of [{ at: serverTimestamp() }, { at: serverTimestamp(), proof: "a0wrong0guess0abcdefghij.1" }]) {
+    const e = db("uid-c"), b = writeBatch(e);  // nor by leaving the key out of a write that keeps it
+    b.update(subRef(e), { title: "Hijacked" });
+    b.update(keyRef(e), write);
+    await assertFails(b.commit());
+    const r = writeBatch(e);
+    r.delete(subRef(e));
+    r.set(keyRef(e), write, { merge: true });
+    await assertFails(r.commit());
+  }
+  await assertSucceeds(editPaper("uid-c", { title: "Changed" }));  // bob, twice: a new proof each time
+  await assertSucceeds(editPaper("uid-c", { title: "A paper the model missed" }));
   await assertFails(getDoc(keyRef(db("uid-b"))));  // keys are never read
   await assertFails(getDocs(collection(db(null), "months", OPEN, "keys")));
   assert((await getDoc(subRef(db(null)))).get("title") === "A paper the model missed");

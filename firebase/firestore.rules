@@ -18,10 +18,10 @@ rules_version = '2';
 //   A paper a reader added; it names no reader. Public. Added, edited and removed until the 15th of the next month:
 //   the monthly run lists the month on the 10th. Edited and removed only with its key.
 //
-// months/{YYYY-MM}/keys/{id}: { key, at }
+// months/{YYYY-MM}/keys/{id}: { key, at, proof }
 //   An added paper's key: a random string made by the browser that adds it, kept in its handle's interest (keys) too.
-//   Never read. An edit or removal of the paper rewrites it, with the same key, in the same batch: only a browser
-//   that knows the adder's handle can, not anyone signed in.
+//   Never read. An edit or removal of the paper rewrites it, with the same key and a new proof "<key>.<nonce>", in the
+//   same batch: only a browser that knows the adder's handle can, not anyone signed in.
 //
 // Everything else is closed.
 service cloud.firestore {
@@ -107,9 +107,12 @@ service cloud.firestore {
       allow create: if signedIn() && validMonth(month) && open(month) && validKey(request.resource.data)
         && !exists(submission(month, id)) && existsAfter(submission(month, id));
       allow update: if signedIn() && open(month) && validKey(request.resource.data)
-        && request.resource.data.key == resource.data.key && request.resource.data.at == request.time;
+        && request.resource.data.key == resource.data.key && request.resource.data.at == request.time
+        // the key itself: a fresh proof "<key>.<nonce>", since a write that leaves out `key` keeps the stored one
+        && request.resource.data.proof is string && request.resource.data.proof != resource.data.get('proof', '')
+        && request.resource.data.proof.split('[.]')[0] == resource.data.key;
     }
-    function validKey(d) { return d.keys().hasOnly(['key', 'at']) && d.key is string && d.key.matches('^[A-Za-z0-9_-]{20,64}$'); }
+    function validKey(d) { return d.keys().hasOnly(['key', 'at', 'proof']) && d.key is string && d.key.matches('^[A-Za-z0-9_-]{20,64}$'); }
     // until the 15th of the next month; the monthly run lists the month on the 10th
     function open(m) {
       let y = int(m.split('-')[0]);
