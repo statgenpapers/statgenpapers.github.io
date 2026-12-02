@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
 
     for page, me in ((a, "alice"), (b, "bob")):
         page.goto(url)
-        page.click("#readers-open")
+        page.click("#contributors-open")
         expect(page.locator(".readers-table tbody tr")).to_have_count(2, timeout=15000)
         print(me, page.locator(".readers-table tbody tr").all_inner_texts())
         mine = page.locator(".readers-table tr.me")
@@ -80,11 +80,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     # taking back an interest moves the row back
     a.locator(".marks .unmark").first.click()
     a.wait_for_timeout(1500)
-    a.goto(f"{url}?readers")
+    a.goto(f"{url}?contributors")
     expect(a.locator(".readers-table tr.me")).to_contain_text("2", timeout=15000)
     assert a.locator(".readers-table tr.me td").all_inner_texts()[-1] == "2"
     a.set_viewport_size({"width": 390, "height": 700})
-    a.goto(f"{url}?readers")
+    a.goto(f"{url}?contributors")
     expect(a.locator(".readers-table tbody tr")).to_have_count(2, timeout=15000)
     a.screenshot(path=OUT / "readers-phone.png")
 

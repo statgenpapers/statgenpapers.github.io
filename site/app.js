@@ -28,7 +28,7 @@ const state = {
                       // let an added paper be edited or removed only with its key
   subs: [],           // papers added to the month in progress, on its page; a listed month's come with its data file
   handle: "",         // the reader's handle, lower case; "" when logged out
-  view: "list",       // "list" (a month), "search", "readers", or "user" or "interested" (pages of the logged-in handle)
+  view: "list",       // "list" (a month), "search", "contributors", or "user" or "interested" (pages of the logged-in handle)
   waiting: new Set(),  // first snapshots not yet in: "counts", "own" (logged in), "subs" (the month in progress)
 };
 const rows = new Map();  // paper id -> <li>
@@ -122,7 +122,7 @@ async function setInterest(month, handle, id, on) {
   bump(handle, { interested: on ? 1 : -1 });
 }
 
-// ---------------------------------------------------------------- readers page
+// ---------------------------------------------------------------- contributors page (Firestore: readers/all)
 // readers/all: one public document, { rows: { handle: { added, interested } } }, read once a visit of the readers page
 // and never on the list. Every handle that writes is listed, by its handle (the owner's choice, 2026-12-02).
 const readersRef = () => fb.doc(db, "readers", "all");
@@ -166,9 +166,9 @@ async function recount(handle, docs, rows) {
 }
 
 async function showReaders() {
-  const box = el("div", "readers"), heading = el("p", "page-head", "Readers");
+  const box = el("div", "readers"), heading = el("p", "page-head", "Contributors");
   box.append(el("p", "empty", "Loading…"));
-  showPage("readers", heading, box);
+  showPage("contributors", heading, box);
   let rows;
   try {
     await connected;
@@ -184,10 +184,10 @@ async function showReaders() {
     box.replaceChildren(el("p", "empty", "Unavailable right now; try again later."));
     return;
   }
-  if (state.view !== "readers") return;
+  if (state.view !== "contributors") return;
   const list = Object.entries(rows).map(([handle, r]) => ({ handle, ...r })).filter((r) => r.added || r.interested)
     .sort((a, b) => b.added - a.added || b.interested - a.interested || a.handle.localeCompare(b.handle));
-  heading.textContent = `${list.length} reader${list.length === 1 ? "" : "s"}, by papers added:`;
+  heading.textContent = `${list.length} contributor${list.length === 1 ? "" : "s"}, by papers added:`;
   const table = el("table", "readers-table"), head = el("tr");
   head.append(el("th", "rank", "#"), el("th", "", "handle"), el("th", "num", "added"), el("th", "num", "interested"));
   table.append(el("thead"), el("tbody"));
@@ -436,10 +436,10 @@ function renderBar() {
   syncAccountSep();
   document.title = { list: upcoming() ? "Next month · StatGenPapers" : listed && state.month !== state.months.at(-1) ? `${monthName(state.month)} · StatGenPapers` : "StatGenPapers",
     search: "Search · StatGenPapers", user: "Your handle · StatGenPapers", interested: "Interested · StatGenPapers",
-    readers: "Readers · StatGenPapers" }[state.view];
-  const readers = $("readers-open");
-  readers.classList.toggle("current", state.view === "readers");
-  state.view === "readers" ? readers.setAttribute("aria-current", "page") : readers.removeAttribute("aria-current");
+    contributors: "Contributors · StatGenPapers" }[state.view];
+  const contributors = $("contributors-open");
+  contributors.classList.toggle("current", state.view === "contributors");
+  state.view === "contributors" ? contributors.setAttribute("aria-current", "page") : contributors.removeAttribute("aria-current");
 }
 
 // When the account block wraps onto two lines, the "|" after "interested" ends a line: hide it.
@@ -970,7 +970,7 @@ function route() {
   search.pushed = false;
   search.loadingCounts = null;  // the next search reads the counts afresh: the reader may have marked papers since
   clearTimeout(search.timer);  // a late address update of a search left
-  if (q.has("readers")) return showReaders();
+  if (q.has("contributors")) return showReaders();
   if (own(q.get("user"))) return showUser();
   if (own(q.get("interested"))) return showInterested();
   return loadMonth(state.months.includes(month) || month === addMonth() ? month : state.months.at(-1));
@@ -1518,7 +1518,7 @@ async function init() {
   $("me").addEventListener("click", link(() => go({ user: state.handle })));
   $("interested-open").addEventListener("click", link(() => go({ interested: state.handle })));
   $("latest").addEventListener("click", link(() => go({})));
-  $("readers-open").addEventListener("click", link(() => go({ readers: "" })));
+  $("contributors-open").addEventListener("click", link(() => go({ contributors: "" })));
   $("score-help").addEventListener("click", link(() => toggleScoreNote()));
   $("search").addEventListener("focus", () => state.months.length && loadSearch());  // the month files load while the reader types
   $("search").addEventListener("input", searchInput);
