@@ -23,6 +23,14 @@ rules_version = '2';
 //   Never read. An edit or removal of the paper rewrites it, with the same key and a new proof "<key>.<nonce>", in the
 //   same batch: only a browser that knows the adder's handle can, not anyone signed in.
 //
+// readers/all: { rows: {reader id: {name, added, interested}}, id: "<the reader id the last write changed>" }
+//   The readers page: one public document, one read a visit. Only readers who chose to be listed, under a name that is
+//   not their handle, by a random id that is not their handle either. A write changes one row. The counts are kept
+//   by the reader's own browser (a change of one with each write; recounted on its handle page), so trusted like handles.
+//
+// profiles/{handle}: { id, name }
+//   A listed handle's reader id and name. Read by its exact handle only, never listed, like interests.
+//
 // Everything else is closed.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -108,6 +116,34 @@ service cloud.firestore {
         && request.resource.data.proof is string && request.resource.data.proof != resource.data.get('proof', '')
         && request.resource.data.proof.split('[.]')[0] == resource.data.key;
     }
+    match /readers/all {
+      allow get: if true;
+      allow create, update: if signedIn() && readerChange();
+    }
+    // One row added, changed or removed
+    function readerChange() {
+      let after = request.resource.data;
+      let before = resource == null ? {} : resource.data.get('rows', {});
+      let id = after.get('id', '');
+      return after.keys().hasOnly(['rows', 'id']) && after.rows is map && after.rows.size() <= 2000
+        && validReader(id) && after.rows.diff(before).affectedKeys().hasOnly([id])
+        && (!(id in after.rows) || validRow(after.rows[id]));
+    }
+    function validReader(id) { return id is string && id.matches('^[A-Za-z0-9_-]{12,40}$'); }
+    function validName(n) { return n is string && n.matches('^[A-Za-z0-9_. -]{2,24}$'); }
+    function validRow(r) {
+      return r is map && r.keys().hasOnly(['name', 'added', 'interested']) && r.keys().hasAll(['name', 'added', 'interested'])
+        && validName(r.name) && r.added is int && r.added >= 0 && r.added <= 100000
+        && r.interested is int && r.interested >= 0 && r.interested <= 100000;
+    }
+
+    match /profiles/{handle} {
+      allow get: if true;
+      allow create, update: if signedIn() && mayWrite(handle) && request.resource.data.keys().hasOnly(['id', 'name'])
+        && validReader(request.resource.data.id) && validName(request.resource.data.name);
+      allow delete: if signedIn() && mayWrite(handle);
+    }
+
     function validKey(d) { return d.keys().hasOnly(['key', 'at', 'proof']) && d.key is string && d.key.matches('^[A-Za-z0-9_-]{20,64}$'); }
     // until the 15th of the next month; the monthly run lists the month on the 10th
     function open(m) {
