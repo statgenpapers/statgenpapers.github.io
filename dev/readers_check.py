@@ -1,7 +1,7 @@
 """Browser check of the readers page, against the local emulators only (the prototype is not on the live site):
 
   cd firebase && npx firebase emulators:exec --only firestore,auth --project demo-statgenpapers \
-    "cd .. && uv run --with playwright python dev/readers_check.py"
+    "cd .. && uv run --with playwright python dev/readers_check.py   # (pin playwright to the installed browser if needed)"
 
 Two browsers: alice is listed as "Ada L" and marks two papers; bob is listed as "Bo". Screenshots go to
 .cache/readers-check/.

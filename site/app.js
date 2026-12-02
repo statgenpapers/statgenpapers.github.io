@@ -243,6 +243,7 @@ async function showReaders() {
 // On the handle page: listed or not, and a form to choose a name, rename, or leave
 function readerRow(handle, docs) {
   const value = el("span");
+  let acted = false;  // once the reader lists, renames or leaves here, the recount below writes nothing
   const draw = () => {
     if (state.handle !== handle) return;
     const r = state.reader, action = (text, run) => {
@@ -256,6 +257,7 @@ function readerRow(handle, docs) {
   };
   const leave = async () => {
     const r = state.reader;
+    acted = true;
     try {
       if (!(await signedIn())) return;
       const batch = fb.writeBatch(db);
@@ -288,6 +290,7 @@ function readerRow(handle, docs) {
       if (problem) return (say.textContent = problem), say.classList.add("error");
       save.disabled = true;
       say.classList.remove("error");
+      acted = true;
       try {
         if (!(await signedIn())) return;
         const others = (await fb.getDoc(readersRef())).get("rows") ?? {};
@@ -322,8 +325,7 @@ function readerRow(handle, docs) {
       const counts = totals(await docs), d = await fb.getDoc(readersRef()), row = d.get("rows")?.[r.id];
       if (!row || row.added !== counts.added || row.interested !== counts.interested || row.name !== r.name) {
         // not if the reader left or renamed meanwhile: its row is gone or new on purpose
-        const same = () => state.reader?.id === r.id && state.reader?.name === r.name;
-        if (same() && (await signedIn()) && same()) await writeRow(r, counts);
+        if (!acted && (await signedIn()) && !acted) await writeRow(r, counts);
       }
     } catch (e) { console.warn("recount", e); }
   });
