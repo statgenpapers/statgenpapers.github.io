@@ -1,0 +1,4 @@
+{
+  "about": "Where an abstract is looked up, in this order, when a paper has none: by the add page (site/app.js) and by the monthly run (monthly/abstracts.py), for new papers and the stored pools. The browser skips nature (its pages refuse other sites).",
+  "order": ["crossref", "openalex", "europepmc", "pubmed", "semanticscholar", "nature"]
+}

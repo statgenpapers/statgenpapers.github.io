@@ -1,4 +1,4 @@
-"""Fetch one month's pool: journals from OpenAlex, preprints from bioRxiv/medRxiv, missing abstracts from PubMed."""
+"""Fetch one month's pool: journals from OpenAlex, preprints from bioRxiv/medRxiv, missing abstracts from elsewhere (abstracts.py)."""
 import hashlib
 import html
 import json
@@ -219,40 +219,14 @@ def fetch_preprints(cfg, start, end):
 
 
 def fill_abstracts(papers):
-    """Fill missing abstracts from PubMed, 100 DOIs per query."""
-    missing = [p for p in papers if not p.abstract]
-    eutils = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
-    for i in range(0, len(missing), 100):
-        chunk = {p.doi: p for p in missing[i:i + 100]}
-        ids = json.loads(cached(f"{eutils}/esearch.fcgi", data={
-            "db": "pubmed", "term": " OR ".join(f'"{d}"[doi]' for d in chunk), "retmax": 200, "retmode": "json",
-        }))["esearchresult"]["idlist"]
-        if not ids:
-            continue
-        xml = cached(f"{eutils}/efetch.fcgi", data={"db": "pubmed", "id": ",".join(ids), "retmode": "xml"})
-        for article in re.findall(r"<PubmedArticle>.*?</PubmedArticle>", xml, re.S):
-            doi = re.search(r'<ArticleId IdType="doi">([^<]+)</ArticleId>', article)
-            if doi and norm_doi(doi.group(1)) in chunk:
-                chunk[norm_doi(doi.group(1))].abstract = clean(" ".join(
-                    re.sub(r"<[^>]+>", "", a) for a in re.findall(r"<AbstractText[^>]*>(.*?)</AbstractText>", article, re.S)))
-        time.sleep(0.4)  # NCBI allows 3 requests a second without a key
+    """Fill missing abstracts from the sources site/abstract-sources.json lists (monthly/abstracts.py); returns the
+    article types of the Nature-family papers whose page was read on the way."""
+    from .abstracts import lookup
 
-
-def nature_type(doi):
-    """A Nature-family paper's article type from its page ("Article", "Research Highlight"); "" if unknown."""
-    path = Path(HTTP_CACHE) / f"nature-type-{doi.replace('/', '_')}.txt" if HTTP_CACHE else None
-    if path and fresh(path):
-        return path.read_text()
-    try:
-        page = session.get(f"https://www.nature.com/articles/{doi.split('/', 1)[1]}", timeout=30).text
-    except requests.RequestException:
-        return ""  # unknown: the paper stays
-    found = re.search(r'name="citation_article_type" content="([^"]*)"', page)
-    kind = html.unescape(found.group(1)) if found else ""
-    if path and kind:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(kind)
-    return kind
+    missing, kinds = {p.doi: p for p in papers if not p.abstract}, {}
+    for doi, (title, abstract) in lookup(list(missing), kinds).items():
+        missing[doi].abstract = abstract
+    return kinds
 
 
 def fetch_pool(cfg, start, end, complete=False):
@@ -271,18 +245,19 @@ def fetch_pool(cfg, start, end, complete=False):
     junk_title = re.compile(rf"(?:{'|'.join(cfg['junk_title'])})\b", re.I)
     junk_doi = re.compile("|".join(cfg["junk_doi"]))
     papers = list({p.doi: p for p in papers if not junk_title.match(p.title) and not junk_doi.search(p.doi)}.values())
-    fill_abstracts(papers)
-    # Nature-family pieces without an abstract are mostly research highlights, briefings and columns: keep
-    # only research and review articles (a page lookup each, a few dozen a month)
-    kinds = {p.doi: nature_type(p.doi) for p in papers if p.doi.startswith("10.1038/") and not p.abstract}
+    kinds = fill_abstracts(papers)
+    # Nature-family pieces without an abstract are mostly research highlights, briefings and columns: keep only research
+    # and review articles (their page, read for the abstract, gives the type; a few dozen a month)
     dropped = {doi for doi, kind in kinds.items() if kind and kind not in cfg["nature_article_types"]}
     papers = [p for p in papers if p.doi not in dropped]
     print(f"{len(dropped)} of {len(kinds)} Nature-family papers without abstract left out as not research: "
           f"{dict(Counter(kinds[d] for d in dropped))}", flush=True)
     missing = Counter(p.venue for p in papers if not p.abstract)
-    for venue, n in missing.items():
-        if total[venue] >= 10 and n > 0.6 * total[venue]:  # NG and others sit near 40% (News & Views)
+    for venue, n in missing.items():  # left: letters, news and editorials (Science, Cell Press), or not yet indexed anywhere
+        if total[venue] >= 10 and n > 0.3 * total[venue]:
             warn(f"{venue}: {n}/{total[venue]} papers have no abstract")
+    if unread := [d for d, k in kinds.items() if not k]:
+        warn(f"{len(unread)} Nature-family pages could not be read; kept without abstract: {unread[:5]}")
     print(f"fetched {sum(total.values())} papers, {len(papers)} after the junk filter, {sum(missing.values())} without abstract; "
           f"{n_requests} API requests, OpenAlex spend ${openalex_usd:.4f}", flush=True)
     return papers

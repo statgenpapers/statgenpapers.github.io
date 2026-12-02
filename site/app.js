@@ -1101,20 +1101,41 @@ const abbreviate = (name) => ABBR[(name || "").toLowerCase().replace(/^the /, ""
 // JSON from a lookup service, or null if it fails or takes more than 8 s
 const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-// An abstract from OpenAlex, which has many that Crossref lacks (Elsevier's): its word index put back in order
-async function openAlexAbstract(doi) {
-  const index = (await getJson(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}?select=abstract_inverted_index`))?.abstract_inverted_index;
-  if (!index) return "";
-  const words = [];
-  for (const [word, places] of Object.entries(index)) for (const i of places) words[i] = word;
-  return words.filter(Boolean).join(" ");
-}
-
-// PubMed's abstract through Europe PMC (PubMed itself refuses browser requests), where OpenAlex has none
-async function europePmcAbstract(doi) {
-  const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(`DOI:"${doi}"`)}&resultType=core&format=json&pageSize=1`;
-  const r = await getJson(url);
-  return stripTags(r?.resultList?.result?.[0]?.abstractText || "").replace(/\s+/g, " ").trim();
+// Where an abstract is looked up when Crossref has none, in the order abstract-sources.json gives, which the monthly
+// run follows too (monthly/abstracts.py). The browser skips "nature": its pages refuse other sites.
+const ABSTRACT_SOURCES = {
+  // OpenAlex has many that Crossref lacks: its word index put back in order
+  async openalex(doi) {
+    const index = (await getJson(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}?select=abstract_inverted_index`))?.abstract_inverted_index;
+    if (!index) return "";
+    const words = [];
+    for (const [word, places] of Object.entries(index)) for (const i of places) words[i] = word;
+    return words.filter(Boolean).join(" ");
+  },
+  async europepmc(doi) {
+    const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(`DOI:"${doi}"`)}&resultType=core&format=json&pageSize=1`;
+    return stripTags((await getJson(url))?.resultList?.result?.[0]?.abstractText || "").replace(/\s+/g, " ").trim();
+  },
+  async pubmed(doi) {
+    const eutils = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
+    const id = (await getJson(`${eutils}/esearch.fcgi?db=pubmed&retmode=json&term=${encodeURIComponent(`"${doi}"[doi]`)}`))?.esearchresult?.idlist?.[0];
+    if (!id) return "";
+    const xml = await fetch(`${eutils}/efetch.fcgi?db=pubmed&retmode=xml&id=${id}`, { signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.ok ? r.text() : "")).catch(() => "");
+    return [...xml.matchAll(/<AbstractText[^>]*>([\s\S]*?)<\/AbstractText>/g)].map((m) => stripTags(m[1])).join(" ").replace(/\s+/g, " ").trim();
+  },
+  async semanticscholar(doi) {
+    return (await getJson(`https://api.semanticscholar.org/graph/v1/paper/DOI:${encodeURIComponent(doi)}?fields=abstract`))?.abstract || "";
+  },
+};
+let abstractOrder;
+async function lookupAbstract(doi) {
+  abstractOrder ??= getJson("abstract-sources.json").then((c) => c?.order || ["crossref", "openalex", "europepmc", "pubmed", "semanticscholar"]);
+  for (const name of await abstractOrder) {
+    const text = ABSTRACT_SOURCES[name] && (await ABSTRACT_SOURCES[name](doi));  // crossref: metadata() asked it already
+    if (text) return text;
+  }
+  return "";
 }
 
 async function metadata(doi) {
@@ -1205,7 +1226,7 @@ async function lookUp() {
   if (!m) {
     return note("Nothing found for this DOI: type the title, journal and abstract.");
   }
-  if (!m.abstract) m.abstract = tidyAbstract((await openAlexAbstract(doi)) || (await europePmcAbstract(doi)));
+  if (!m.abstract) m.abstract = tidyAbstract(await lookupAbstract(doi));
   if (form.lookup.doi !== doi) return;
   form.lookup = { doi, url, surname: m.surname };
   for (const [name, value] of [["title", m.title], ["journal", m.journal], ["authors", m.authors.join(", ")], ["date", m.date.replaceAll("-", "/")], ["abstract", m.abstract]]) {

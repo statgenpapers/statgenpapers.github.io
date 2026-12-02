@@ -19,7 +19,7 @@ from .fetch import fetch_pool, full_authors, url_doi
 from .firestore import FIELDS, read_submissions
 from .output import paper_id, short_name
 from .score import embed, linear, load_model, probability
-from .train import POOLS, fit, index, month_at, save_pool
+from .train import POOLS, backfill, fit, index, month_at, save_pool
 
 DATA, MODEL = ROOT / "site" / "data", ROOT / "data" / "model.json"
 
@@ -110,6 +110,8 @@ def build(month):
                              [added_venue(cfg, s) for s in subs.values()]))
                  for m, subs in added.items() if subs}
     names = {j["key"] for j in cfg["journals"]} | {"Preprint"}
+    # the stored pools' papers without abstract: the ones a source has by now, re-embedded
+    print("abstracts filled in the stored pools (filled, dropped as not research, still missing):", backfill(model, cfg), flush=True)
     if refit := fit(month, names, positives, base=weights):
         weights = refit
         if not listed or month >= max(listed):  # a rerun of a past month leaves the current model as it is

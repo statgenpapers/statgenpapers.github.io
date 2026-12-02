@@ -61,8 +61,8 @@ def test_clean_and_url_doi():
 def test_score_from_a_weights_file():
     weights = {"bias": -1.0, "embedding": [2.0, 0.0, -1.0], "venue": {"NG": 0.5}}
     emb = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
-    # a venue missing from the file weighs 0
-    np.testing.assert_allclose(linear(weights, emb, ["NG", "PNAS", "NG"]), [1.5, -1.0, -1.5])
+    # a journal missing from the file weighs the mean of its journals
+    np.testing.assert_allclose(linear(weights, emb, ["NG", "PNAS", "NG"]), [1.5, -0.5, -1.5])
 
 
 def test_monthly_fit_learns_added_papers_weighting_recent_months_more(tmp_path, monkeypatch):
@@ -146,3 +146,32 @@ def test_read_submissions_keeps_the_oldest_well_formed():
     assert list(out) == ["a", "b"] and len(out["a"]["abstract"]) == 10000 and out["b"]["authors"] == ["A", "B" * 200]
     with mock.patch.object(firestore, "documents", return_value={str(i): docs["a"] for i in range(250)}), mock.patch("builtins.print"):
         assert len(firestore.read_submissions("project", "2026-11")) == firestore.LIMIT
+
+
+def test_backfill_fills_missing_abstracts_once_and_drops_non_research(tmp_path, monkeypatch):
+    from monthly import abstracts
+
+    monkeypatch.setattr(train, "POOLS", tmp_path)
+    tok = type("T", (), {"encode_batch": lambda self, texts, add_special_tokens: [type("E", (), {"ids": [len(t) % 7]})() for t in texts],
+                         "encode": lambda self, text, add_special_tokens: type("E", (), {"ids": [len(text) % 11, 3]})()})()
+    model = type("M", (), {"tokenizer": tok, "dim": 4,
+                           "encode": lambda self, texts, max_length, normalize: np.array([[1.0, 0, 0, 0] if "\n" in t and t.split("\n")[1] else [0, 1.0, 0, 0] for t in texts])})()
+    dois = ["10.1/a", "10.1038/b", "10.1038/c"]
+    train.save_pool("2026-10", model, dois, ["A", "B", "C"], ["", "", ""], ["AJHG", "NG", "NG"], np.eye(4)[[1, 1, 1]], [0.0, 0.0, 0.0])
+    asked = []
+
+    def lookup(ds, kinds):
+        asked.append(sorted(ds))
+        kinds["10.1038/c"] = "Research Highlight"
+        return {"10.1/a": ("A", "An abstract.")}
+
+    monkeypatch.setattr(abstracts, "lookup", lookup)
+    cfg = {"nature_article_types": ["Article"], "junk_doi": ["^10\\.1038/d"]}
+    assert train.backfill(model, cfg) == {"2026-10": (1, 1, 1)}
+    p = train.load_pool("2026-10")
+    assert p["doi"].tolist() == ["10.1/a", "10.1038/b"] and p["abstract"].tolist() == [True, False]
+    assert np.argmax(p["emb"][0]) == 0 and p["tries"].tolist() == [1, 2]
+    for _ in range(3):
+        train.backfill(model, cfg)
+    # a found abstract is never looked up again; a missing one by at most TRIES runs, then it is dropped
+    assert asked == [dois, ["10.1038/b"], ["10.1038/b"], []] and train.load_pool("2026-10")["doi"].tolist() == ["10.1/a"]

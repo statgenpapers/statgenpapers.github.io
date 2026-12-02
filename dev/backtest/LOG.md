@@ -96,3 +96,22 @@ stored months, each scored by a model of the months before it (mean AUC). For 20
 for 2026-10 (by 0.0001). A pool paper with nearly the same text as an added one (cosine >= 0.95: 4 preprints whose
 journal version was added) is a positive too, no longer a negative that teaches "journal, not preprint". Preprint servers
 split apart weigh -0.3 to +0.2 around preprints as a whole: a preprint is a preprint.
+
+## Missing abstracts (2026-12-02)
+
+OpenAlex no longer has Springer Nature's or Elsevier's abstracts, and PubMed, the only fallback, has many of a month's
+papers only weeks after the run on the 10th: 1,861 of the 24,852 stored pool papers were embedded from their title
+alone, among them 57% of Nat Genet, 49% of AJHG, 48% of Cell, 35% of Nature. Title-only, a paper scores far lower:
+filled in, Nat Genet papers gained 13 points of Score on average, AJHG 12, and 37 papers of 2026-01..10 crossed the
+list's 30% (42 added papers among the title-only ones: median Score 21% -> 43%).
+
+Now every lookup, the add page's and the run's, asks the sources in the order `site/abstract-sources.json` gives:
+Crossref, OpenAlex, Europe PMC, PubMed, Semantic Scholar, and the Nature article page (the run only). Each run also
+backfills the stored pools: a paper without abstract is looked up by up to 4 runs, then dropped (letters, errata,
+essays, obituaries); Nature-family pieces whose page says they are not research are dropped, and so are repository
+copies that OpenAlex files under a journal (10.34734/fzj-…, 10.18154/rwth-…, 10.5281/zenodo…). Applied once now: 1,207
+abstracts filled, 672 papers dropped (24,852 -> 24,180), none left without abstract. A test fetch of 2026-11: 13 of
+1,780 without abstract, 12 of them letters and news, 1 an AJHG case report no source has yet.
+
+Leak-free 2026-01..10 on the backfilled pools (330 added papers): mean AUC 0.972, top 25 138, top 50 194 (on the pools
+before: 0.970, 133, 186).

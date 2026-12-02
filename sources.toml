@@ -17,8 +17,9 @@ junk_title = [
   "author correction", "publisher correction", 'correction(?=\s*(:|to\b|$))', "erratum", "retraction",
   "expression of concern", "this month in", "in this issue", "news", "editorial", "reply to",
 ]
-# ... or the DOI matches one of these. 10.1038/d… is Nature-family news, comment and careers.
-junk_doi = ['^10\.1038/d\d']
+# ... or the DOI matches one of these. 10.1038/d… is Nature-family news, comment and careers; a DOI of none of our
+# publishers or preprint servers is a repository's copy that OpenAlex files under the journal (10.34734/fzj-…).
+junk_doi = ['^10\.1038/d\d', '^(?!10\.(1038|1126|1016|1101|64898)/)']
 # A Nature-family paper without an abstract stays only if its page gives one of these article types:
 # research highlights, research briefings, news & views, comments and columns are left out.
 nature_article_types = ["Article", "Letter", "Analysis", "Resource", "Technical Report", "Brief Communication",

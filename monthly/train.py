@@ -53,7 +53,73 @@ def save_pool(month, model, dois, titles, abstracts, venues, emb, score):
     POOLS.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(POOLS / f"{month}.npz", doi=np.array(dois, str), title=np.array([plain_title(t) for t in titles], str),
                         venue=np.array(venues, str), emb=np.round(emb / scale).astype(np.int8), scale=scale,
-                        score=np.asarray(score, np.float32), token=ids.astype(np.int32), papers=counts.astype(np.int32))
+                        score=np.asarray(score, np.float32), token=ids.astype(np.int32), papers=counts.astype(np.int32),
+                        abstract=np.array([bool(a) for a in abstracts]), tries=np.array([0 if a else 1 for a in abstracts], np.int8))
+
+
+def has_abstract(model, pool):
+    """Which papers of a stored pool were embedded with an abstract: stored since 2026-12; before, a paper whose
+    embedding is its title's alone (cosine > 0.97) had none."""
+    if "abstract" in pool:
+        return pool["abstract"]
+    from .score import embed
+
+    e = pool["emb"] / np.linalg.norm(pool["emb"], axis=1, keepdims=True)
+    t = embed(model, list(pool["title"]), [""] * len(pool["title"]))
+    return (e * t / np.linalg.norm(t, axis=1, keepdims=True)).sum(1) <= 0.97
+
+
+TRIES = 4  # runs that look for a paper's missing abstract (the fetch, then 3 backfills)
+
+
+def backfill(model, cfg):
+    """Give the stored pools' papers without abstract the one a source has now (monthly/abstracts.py), re-embedded. The
+    month's run fetches abstracts too, but sources index many journal papers weeks later: this heals the training data.
+    A found abstract lives on in the embedding (and the flag `abstract`), so a paper is never looked up again; one still
+    without is looked up by at most TRIES runs (`tries`), then dropped: what no source has an abstract for months later
+    is a letter, erratum, essay or obituary, not research. Dropped too: Nature-family pieces whose page says they are not
+    research, and junk DOIs (sources.toml), as fetch_pool does. Returns {month: (filled, dropped, still missing)}."""
+    import re
+
+    nature_types, junk = cfg["nature_article_types"], re.compile("|".join(cfg["junk_doi"]))
+    from .abstracts import lookup
+    from .score import embed
+
+    pools = {path.stem: load_pool(path.stem) for path in sorted(POOLS.glob("20??-??.npz"))}
+    has = {m: has_abstract(model, p) for m, p in pools.items()}
+    tries = {m: p["tries"].astype(int) if "tries" in p else (~has[m]).astype(int) for m, p in pools.items()}
+    kinds = {}
+    found = lookup([d for m, p in pools.items() for d in p["doi"][~has[m] & (tries[m] < TRIES)].tolist()], kinds)
+    report = {}
+    for m, p in pools.items():
+        asked = ~has[m] & (tries[m] < TRIES)
+        keep = np.array([not (kinds.get(d) and kinds[d] not in nature_types) and not junk.search(d) for d in p["doi"].tolist()], bool)
+        filled = {i: found[p["doi"][i]] for i in np.where(asked & keep)[0] if p["doi"][i] in found}
+        emb, flag, ids, counts = p["emb"].copy(), has[m].copy(), p["token"], p["papers"].copy()
+        if filled:
+            rows = list(filled)
+            titles = [filled[i][0] or str(p["title"][i]) for i in rows]
+            emb[rows] = embed(model, titles, [filled[i][1] for i in rows])
+            flag[rows] = True
+            # the word counts: each filled paper's abstract words it did not have from its title
+            pos = {t: k for k, t in enumerate(ids.tolist())}
+            for i, t, (_, a) in zip(rows, titles, filled.values()):
+                new = set(model.tokenizer.encode(f"{t}\n{a}", add_special_tokens=False).ids) - set(
+                    model.tokenizer.encode(str(p["title"][i]), add_special_tokens=False).ids)
+                for tok in new:
+                    if tok not in pos:
+                        pos[tok] = len(ids)
+                        ids, counts = np.append(ids, tok), np.append(counts, 0)
+                    counts[pos[tok]] += 1
+        t = tries[m] + (asked & ~flag)
+        keep &= flag | (t < TRIES)
+        scale = np.maximum(np.abs(emb[keep]).max(0), 1e-12) / 127
+        np.savez_compressed(POOLS / f"{m}.npz", doi=p["doi"][keep], title=p["title"][keep], venue=p["venue"][keep],
+                            emb=np.round(emb[keep] / scale).astype(np.int8), scale=scale, score=p["score"][keep],
+                            token=ids.astype(np.int32), papers=counts.astype(np.int32), abstract=flag[keep],
+                            tries=np.minimum(t[keep], 127).astype(np.int8))
+        report[m] = len(filled), int((~keep).sum()), int((~flag[keep]).sum())
+    return report
 
 
 def load_pool(month):
@@ -90,7 +156,8 @@ def _blocks(month, venue_names, added):
     for b in out.values():
         e = b[0] / np.linalg.norm(b[0], axis=1, keepdims=True)
         b[2] = b[2] | ((e @ pos.T).max(1) >= TWIN if len(pos) else False)
-    return {m: (e, v[:, None] == names, y) for m, (e, v, y) in sorted(out.items())}, pools, (keys, names)
+    journal = (names != "Preprint") / max((names != "Preprint").sum(), 1)  # a journal we do not track: our journals' mean
+    return {m: (e, np.where((v == "")[:, None], journal, v[:, None] == names), y) for m, (e, v, y) in sorted(out.items())}, pools, (keys, names)
 
 
 def _fit(blocks, month, scale):

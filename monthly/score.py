@@ -20,8 +20,11 @@ def embed(model, titles, abstracts):
 
 
 def linear(w, emb, venues):
-    """bias + embedding weights · embedding + venue weight; a venue missing from `w` weighs 0."""
-    return w.get("bias", 0.0) + emb @ np.asarray(w["embedding"]) + np.array([w["venue"].get(v, 0.0) for v in venues])
+    """bias + embedding weights · embedding + venue weight; a journal missing from `w` (an added paper's PNAS, say)
+    weighs the mean of the journals in it, as in training (monthly/train.py)."""
+    journals = [x for v, x in w["venue"].items() if v != "Preprint"]
+    other = float(np.mean(journals)) if journals else 0.0
+    return w.get("bias", 0.0) + emb @ np.asarray(w["embedding"]) + np.array([w["venue"].get(v, other) for v in venues])
 
 
 def probability(w, score):
