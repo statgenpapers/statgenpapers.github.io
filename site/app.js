@@ -29,7 +29,6 @@ const state = {
   subs: [],           // papers added to the month in progress, on its page; a listed month's come with its data file
   handle: "",         // the reader's handle, lower case; "" when logged out
   view: "list",       // "list" (a month), "search", "readers", or "user" or "interested" (pages of the logged-in handle)
-  reader: undefined,  // the logged-in handle's row on the readers page: { id, name }, null if not listed, undefined until known
   waiting: new Set(),  // first snapshots not yet in: "counts", "own" (logged in), "subs" (the month in progress)
 };
 const rows = new Map();  // paper id -> <li>
@@ -124,47 +123,16 @@ async function setInterest(month, handle, id, on) {
 }
 
 // ---------------------------------------------------------------- readers page
-// readers/all: one public document, { rows: { reader id: { name, added, interested } } }, read once a visit of the
-// readers page and never on the list. Only readers who chose to be listed, under a name that is not their handle; the
-// handle's id and name are in profiles/{handle}, which only its exact handle reads (like its interest).
+// readers/all: one public document, { rows: { handle: { added, interested } } }, read once a visit of the readers page
+// and never on the list. Every handle that writes is listed, by its handle (the owner's choice, 2026-12-02).
 const readersRef = () => fb.doc(db, "readers", "all");
-const profileRef = (handle) => fb.doc(db, "profiles", handle);
-const newReaderId = () => newKey().slice(0, 16);
-const NAME = /^[A-Za-z0-9_. -]{2,24}$/;
 
-// The logged-in handle's row, if listed: from this browser's copy, else one read of its profile
-async function loadReader(handle = state.handle) {
-  if (!handle) return (state.reader = null);
-  const saved = store(`reader:${handle}`);
-  if (saved) {
-    try {
-      const reader = JSON.parse(saved);
-      if (handle === state.handle) state.reader = reader;
-      return reader;
-    } catch {}
-  }
-  await connected;
-  if (!db || handle !== state.handle) return null;
-  try {
-    const d = await fb.getDoc(profileRef(handle));
-    const reader = d.exists() ? { id: d.get("id"), name: d.get("name") } : null;
-    store(`reader:${handle}`, JSON.stringify(reader));
-    if (handle === state.handle) state.reader = reader;
-    return reader;
-  } catch (e) {
-    console.warn("profile", e);
-    return null;
-  }
-}
-
-// After a write of a listed handle, its row moves by the same step: best effort, after the write itself. A missed
-// step is set right when the handle opens its own page, which recounts.
-async function bump(handle, change) {
-  const reader = await loadReader(handle);
-  if (!reader) return;
-  const update = { id: reader.id };
-  for (const [field, step] of Object.entries(change)) if (step) update[`rows.${reader.id}.${field}`] = fb.increment(step);
-  fb.updateDoc(readersRef(), update).catch((e) => console.warn("readers", e));
+// After a write, the handle's row moves by the same step: best effort, after the write itself. A handle without a
+// row yet gets one, from a recount; a step missed is set right by the recount on its own page.
+function bump(handle, change) {
+  const update = { id: handle };
+  for (const [field, step] of Object.entries(change)) if (step) update[`rows.${handle}.${field}`] = fb.increment(step);
+  fb.updateDoc(readersRef(), update).catch(() => recount(handle));
 }
 
 // Every month's interest document of the handle: what it is interested in and what it added. One read a month.
@@ -180,11 +148,21 @@ function totals(docs) {
   return { added, interested };
 }
 
-// The handle's row, written whole: on listing, renaming, or when its recount differs from the row
-async function writeRow(reader, counts) {
-  const batch = fb.writeBatch(db);
-  batch.set(readersRef(), { rows: { [reader.id]: { name: reader.name, ...counts } }, id: reader.id }, { merge: true });
-  await batch.commit();
+// The handle's row, recounted from its interest and written if it differs (or is missing). `docs` and `rows`, when
+// the caller has them, save their reads. The new row, or null if it could not be counted.
+async function recount(handle, docs, rows) {
+  try {
+    if (handle === RESERVED || !HANDLE.test(handle)) return null;
+    const counts = totals(await (docs ?? interestDocs(handle)));
+    const row = (rows ?? (await fb.getDoc(readersRef())).get("rows") ?? {})[handle];
+    if (row?.added === counts.added && row?.interested === counts.interested) return counts;
+    if (!(await signedIn())) return null;
+    await fb.setDoc(readersRef(), { rows: { [handle]: counts }, id: handle }, { merge: true });
+    return counts;
+  } catch (e) {
+    console.warn("recount", e);
+    return null;
+  }
 }
 
 async function showReaders() {
@@ -195,26 +173,30 @@ async function showReaders() {
   try {
     await connected;
     if (!db) throw new Error("Firestore is unavailable");
-    const [d] = await Promise.all([fb.getDoc(readersRef()), loadReader()]);
-    rows = Object.entries(d.get("rows") ?? {}).map(([id, r]) => ({ id, ...r }));
+    rows = (await fb.getDoc(readersRef())).get("rows") ?? {};
+    // a logged-in handle not listed yet (it has not written since the page began) is counted now, once
+    if (state.handle && !(state.handle in rows)) {
+      const counts = await recount(state.handle, null, rows);
+      if (counts && (counts.added || counts.interested)) rows = { ...rows, [state.handle]: counts };
+    }
   } catch (e) {
     console.warn(e);
     box.replaceChildren(el("p", "empty", "Unavailable right now; try again later."));
     return;
   }
   if (state.view !== "readers") return;
-  rows.sort((a, b) => b.added - a.added || b.interested - a.interested || a.name.localeCompare(b.name));
-  const me = state.reader?.id;
-  heading.textContent = `${rows.length} reader${rows.length === 1 ? "" : "s"} listed, by papers added:`;
+  const list = Object.entries(rows).map(([handle, r]) => ({ handle, ...r })).filter((r) => r.added || r.interested)
+    .sort((a, b) => b.added - a.added || b.interested - a.interested || a.handle.localeCompare(b.handle));
+  heading.textContent = `${list.length} reader${list.length === 1 ? "" : "s"}, by papers added:`;
   const table = el("table", "readers-table"), head = el("tr");
-  head.append(el("th", "rank", "#"), el("th", "", "reader"), el("th", "num", "added"), el("th", "num", "interested"));
-  table.append(Object.assign(el("thead"), {}), el("tbody"));
+  head.append(el("th", "rank", "#"), el("th", "", "handle"), el("th", "num", "added"), el("th", "num", "interested"));
+  table.append(el("thead"), el("tbody"));
   table.tHead.append(head);
   let rank = 0, last = null;
-  rows.forEach((r, i) => {
+  list.forEach((r, i) => {
     if (!last || r.added !== last.added || r.interested !== last.interested) rank = i + 1;  // ties share a rank
     last = r;
-    const tr = el("tr", r.id === me ? "me" : "");
+    const own = r.handle === state.handle, tr = el("tr", own ? "me" : "");
     const cell = (value, href, view) => {
       const td = el("td", "num");
       if (!href) return (td.textContent = value), td;
@@ -223,113 +205,13 @@ async function showReaders() {
       td.append(a);
       return td;
     };
-    // your own counts link to your pages, as on the handle page; nobody browses another reader's interest
-    const own = r.id === me;
-    tr.append(el("td", "rank", String(rank)), el("td", "", own ? `${r.name} (you)` : r.name),
-      cell(String(r.added), own && `?user=${state.handle}`, { user: state.handle }),
-      cell(String(r.interested), own && `?interested=${state.handle}`, { interested: state.handle }));
+    // your own counts link to your pages, as on the handle page
+    tr.append(el("td", "rank", String(rank)), el("td", "", own ? `${r.handle} (you)` : r.handle),
+      cell(String(r.added), own && `?user=${r.handle}`, { user: r.handle }),
+      cell(String(r.interested), own && `?interested=${r.handle}`, { interested: r.handle }));
     table.tBodies[0].append(tr);
   });
-  const note = el("p", "hint readers-note");
-  if (!state.handle) note.textContent = "Readers choose to be listed, under a name of their choice, on their handle page.";
-  else if (!me) {
-    const join = Object.assign(el("a", "", "your handle page"), { href: `?user=${state.handle}` });
-    join.addEventListener("click", link(() => go({ user: state.handle })));
-    note.append("You are not listed; choose a name on ", join, ".");
-  } else note.textContent = "Listed by your choice; you can rename or leave on your handle page.";
-  box.replaceChildren(...(rows.length ? [table] : [el("p", "empty", "Nobody is listed yet.")]), note);
-}
-
-// On the handle page: listed or not, and a form to choose a name, rename, or leave
-function readerRow(handle, docs) {
-  const value = el("span");
-  let acted = false;  // once the reader lists, renames or leaves here, the recount below writes nothing
-  const draw = () => {
-    if (state.handle !== handle) return;
-    const r = state.reader, action = (text, run) => {
-      const a = Object.assign(el("a", "dashed change", text), { href: "#" });
-      a.addEventListener("click", link(run));
-      return a;
-    };
-    if (!r) value.replaceChildren("not listed", " ", action("be listed", () => value.replaceChildren(nameForm())));
-    else value.replaceChildren(`as ${r.name}`, " ", action("rename", () => value.replaceChildren(nameForm(r.name))), " ",
-      action("leave", leave));
-  };
-  const leave = async () => {
-    const r = state.reader;
-    acted = true;
-    try {
-      if (!(await signedIn())) return;
-      const batch = fb.writeBatch(db);
-      batch.set(readersRef(), { rows: { [r.id]: fb.deleteField() }, id: r.id }, { merge: true });
-      batch.delete(profileRef(handle));
-      await batch.commit();
-      state.reader = null;
-      store(`reader:${handle}`, "null");
-      toast("You are no longer listed on the readers page.");
-      draw();
-    } catch (e) {
-      console.warn(e);
-      toast("Not saved; please try again.");
-    }
-  };
-  const nameForm = (from = "") => {
-    const form = el("form", "handle-form"), input = Object.assign(el("input"), { value: from, maxLength: 24, ariaLabel: "Name on the readers page" });
-    const save = Object.assign(el("button", "", "save"), { type: "submit" }), cancel = Object.assign(el("button", "", "cancel"), { type: "button" });
-    const say = el("span", "hint");
-    say.setAttribute("role", "status");
-    cancel.addEventListener("click", draw);
-    const actions = el("span", "actions");
-    actions.append(save, " ", cancel);
-    form.append(input, " ", actions, say);
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const name = input.value.trim().replace(/\s+/g, " ");
-      const problem = !NAME.test(name) ? "A name is 2–24 letters, digits, spaces, _ . or -."
-        : name.toLowerCase().replace(/ /g, "_") === handle ? "Choose a name that is not your handle: anyone who knows a handle can act as it." : "";
-      if (problem) return (say.textContent = problem), say.classList.add("error");
-      save.disabled = true;
-      say.classList.remove("error");
-      acted = true;
-      try {
-        if (!(await signedIn())) return;
-        const others = (await fb.getDoc(readersRef())).get("rows") ?? {};
-        const id = state.reader?.id ?? newReaderId();
-        if (Object.entries(others).some(([k, r]) => k !== id && r.name.toLowerCase() === name.toLowerCase())) {
-          return (say.textContent = "Someone is listed under this name already."), say.classList.add("error");
-        }
-        const reader = { id, name };
-        await fb.setDoc(profileRef(handle), reader);
-        await writeRow(reader, totals(await docs));
-        state.reader = reader;
-        store(`reader:${handle}`, JSON.stringify(reader));
-        toast(`Listed on the readers page as ${name}.`);
-        draw();
-      } catch (e) {
-        console.warn(e);
-        say.textContent = "Not saved; please try again later.";
-        say.classList.add("error");
-      } finally {
-        save.disabled = false;
-      }
-    });
-    setTimeout(() => input.select());
-    return form;
-  };
-  value.append("…");
-  // the row as listed is set right by a recount on each visit: a step missed on another device, or a lost write
-  loadReader(handle).then(async (r) => {
-    draw();
-    if (!r) return;
-    try {
-      const counts = totals(await docs), d = await fb.getDoc(readersRef()), row = d.get("rows")?.[r.id];
-      if (!row || row.added !== counts.added || row.interested !== counts.interested || row.name !== r.name) {
-        // not if the reader left or renamed meanwhile: its row is gone or new on purpose
-        if (!acted && (await signedIn()) && !acted) await writeRow(r, counts);
-      }
-    } catch (e) { console.warn("recount", e); }
-  });
-  return value;
+  box.replaceChildren(list.length ? table : el("p", "empty", "Nobody yet."));
 }
 
 // A preprint is a preprint: any preprint server is shown as "Preprint", by its name or its URL (10.1101: bioRxiv, medRxiv).
@@ -817,9 +699,7 @@ function store(key, value) {
 }
 
 function setHandle(handle) {
-  if (state.handle) store(`reader:${state.handle}`, null);
   state.handle = handle;
-  state.reader = undefined;
   try { handle ? localStorage.setItem("handle", handle) : localStorage.removeItem("handle"); } catch {}
   if (!handle) forgetHandle();
   ownChanged();
@@ -849,7 +729,6 @@ function handleChanged(event) {
   if (event.key !== "handle") return;
   const handle = (event.newValue || "").toLowerCase();
   state.handle = HANDLE.test(handle) ? handle : "";
-  state.reader = undefined;
   if (!state.handle) $("login-handle").value = "";
   if (state.view !== "list") go({});  // the handle's own pages close with it
   else ownChanged();
@@ -1150,13 +1029,10 @@ async function showUser() {
   // the handle's interest, one read a month: for the count here and the recount of its row on the readers page
   const docs = connected.then(() => { if (!db) throw new Error("Firestore is unavailable"); return interestDocs(handle); });
   docs.catch(() => {});
-  const readersLink = Object.assign(el("a", "", "readers page"), { href: "?readers" });
-  readersLink.addEventListener("click", link(() => go({ readers: "" })));
-  const listed = el("span", "label");
-  listed.append(readersLink);
-  for (const [label, value] of [["handle", name], ["interested in", total], [listed, readerRow(handle, docs)]]) {
+  docs.then((d) => recount(handle, d), () => {});  // a step missed on another device, or a lost write, set right
+  for (const [label, value] of [["handle", name], ["interested in", total]]) {
     const row = el("div", "row");
-    row.append(typeof label === "string" ? el("span", "label", label) : label, value);
+    row.append(el("span", "label", label), value);
     table.append(row);
   }
   showPage("user", table);
@@ -1227,14 +1103,8 @@ async function changeHandle(from, to) {
     await batch.commit();
     return new Set([...(d.get("papers") ?? []), ...(d.get("added") ?? [])]).size;
   }));
-  const profile = await fb.getDoc(profileRef(from));
-  if (profile.exists()) {
-    const batch = fb.writeBatch(db);
-    batch.set(profileRef(to), profile.data());
-    batch.delete(profile.ref);
-    await batch.commit();
-  }
-  store(`reader:${from}`, null);
+  // the readers page: the old handle's row goes; the new one's is counted on its page, which opens next
+  await fb.setDoc(readersRef(), { rows: { [from]: fb.deleteField() }, id: from }, { merge: true }).catch((e) => console.warn("readers", e));
   store("handleChange", null);
   return moved.reduce((a, b) => a + b, 0);
 }

@@ -255,38 +255,29 @@ test("everything else is closed, including the votes of the first version", asyn
   await assertFails(setDoc(doc(db("uid-a"), "other/x"), { a: 1 }));
 });
 
-// The readers page: one public document of rows, each changed alone; profiles read by their exact handle only
-const RID = "r3ad3rId0abcdefg", RID2 = "r3ad3rId0zyxwvut";
+// The readers page: one public document of rows by handle, each changed alone
 const readersRef = (d) => doc(d, "readers", "all");
-const row = (extra = {}) => ({ name: "Ada L", added: 2, interested: 5, ...extra });
-test("a reader lists itself, moves its own row by a step, and leaves", async () => {
+const row = (extra = {}) => ({ added: 2, interested: 5, ...extra });
+test("a handle writes its row, moves it by a step, and drops it", async () => {
   await assertSucceeds(getDoc(readersRef(db(null))));
-  await assertFails(setDoc(readersRef(db(null)), { rows: { [RID]: row() }, id: RID }));  // signed in only
-  await assertSucceeds(setDoc(doc(db("uid-a"), "profiles", "alice"), { id: RID, name: "Ada L" }));
-  await assertSucceeds(setDoc(readersRef(db("uid-a")), { rows: { [RID]: row() }, id: RID }, { merge: true }));
-  await assertSucceeds(setDoc(readersRef(db("uid-b")), { rows: { [RID2]: row({ name: "Bo" }) }, id: RID2 }, { merge: true }));
-  await assertSucceeds(updateDoc(readersRef(db("uid-a")), { [`rows.${RID}.interested`]: increment(1), id: RID }));
-  await assertSucceeds(updateDoc(readersRef(db("uid-a")), { [`rows.${RID}.added`]: increment(-1), id: RID }));
-  await assertSucceeds(setDoc(readersRef(db("uid-a")), { rows: { [RID]: deleteField() }, id: RID }, { merge: true }));
-  await assertSucceeds(deleteDoc(doc(db("uid-a"), "profiles", "alice")));
+  await assertFails(setDoc(readersRef(db(null)), { rows: { alice: row() }, id: "alice" }));  // signed in only
+  await assertSucceeds(setDoc(readersRef(db("uid-a")), { rows: { alice: row() }, id: "alice" }, { merge: true }));
+  await assertSucceeds(setDoc(readersRef(db("uid-b")), { rows: { bob: row() }, id: "bob" }, { merge: true }));
+  await assertSucceeds(updateDoc(readersRef(db("uid-a")), { "rows.alice.interested": increment(1), id: "alice" }));
+  await assertSucceeds(updateDoc(readersRef(db("uid-a")), { "rows.alice.added": increment(-1), id: "alice" }));
+  await assertSucceeds(setDoc(readersRef(db("uid-a")), { rows: { alice: deleteField() }, id: "alice" }, { merge: true }));
 });
 test("a readers write changes one row, of the right shape", async () => {
-  await seed("readers/all", { rows: { [RID]: row(), [RID2]: row({ name: "Bo" }) }, id: RID });
-  await assertFails(setDoc(readersRef(db("uid-a")), { rows: { [RID]: row({ added: 3 }), [RID2]: row({ added: 9 }) }, id: RID }, { merge: true }));
-  await assertFails(setDoc(readersRef(db("uid-a")), { rows: { [RID2]: row({ added: 9 }) }, id: RID }, { merge: true }));  // not the named row
-  await assertFails(updateDoc(readersRef(db("uid-a")), { [`rows.${RID}.added`]: -1, id: RID }));
-  await assertFails(updateDoc(readersRef(db("uid-a")), { [`rows.${RID}.name`]: "<script>", id: RID }));
-  await assertFails(updateDoc(readersRef(db("uid-a")), { [`rows.${RID}.handle`]: "alice", id: RID }));
-  await assertFails(updateDoc(readersRef(db("uid-a")), { [`rows.gone0000000000.added`]: increment(1), id: "gone0000000000" }));  // no partial rows
+  await seed("readers/all", { rows: { alice: row(), bob: row() }, id: "alice" });
+  await assertFails(setDoc(readersRef(db("uid-a")), { rows: { alice: row({ added: 3 }), bob: row({ added: 9 }) }, id: "alice" }, { merge: true }));
+  await assertFails(setDoc(readersRef(db("uid-a")), { rows: { bob: row({ added: 9 }) }, id: "alice" }, { merge: true }));  // not the named row
+  await assertFails(setDoc(readersRef(db("uid-a")), { rows: { admin: row() }, id: "admin" }, { merge: true }));  // frozen
+  await assertFails(setDoc(readersRef(db("uid-a")), { rows: { "Bad Handle": row() }, id: "Bad Handle" }, { merge: true }));
+  await assertFails(updateDoc(readersRef(db("uid-a")), { "rows.alice.added": -1, id: "alice" }));
+  await assertFails(updateDoc(readersRef(db("uid-a")), { "rows.alice.note": "hi", id: "alice" }));
+  await assertFails(updateDoc(readersRef(db("uid-a")), { "rows.carol.added": increment(1), id: "carol" }));  // no partial rows
   await assertFails(deleteDoc(readersRef(db("uid-a"))));
   await assertFails(getDocs(collection(db(null), "readers")));
-});
-test("a profile is read by its exact handle, never listed", async () => {
-  await seed("profiles/alice", { id: RID, name: "Ada L" });
-  await assertSucceeds(getDoc(doc(db(null), "profiles", "alice")));
-  await assertFails(getDocs(collection(db(null), "profiles")));
-  await assertFails(setDoc(doc(db("uid-a"), "profiles", "admin"), { id: RID, name: "Ada L" }));
-  await assertFails(setDoc(doc(db("uid-a"), "profiles", "alice"), { id: RID, name: "Ada L", handle: "alice" }));
 });
 
 function assert(ok) {

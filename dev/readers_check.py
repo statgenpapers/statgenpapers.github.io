@@ -1,10 +1,9 @@
 """Browser check of the readers page, against the local emulators only (the prototype is not on the live site):
 
   cd firebase && npx firebase emulators:exec --only firestore,auth --project demo-statgenpapers \
-    "cd .. && uv run --with playwright python dev/readers_check.py   # (pin playwright to the installed browser if needed)"
+    "cd .. && uv run --with playwright python dev/readers_check.py"
 
-Two browsers: alice is listed as "Ada L" and marks two papers; bob is listed as "Bo". Screenshots go to
-.cache/readers-check/.
+Two browsers: alice marks three papers, bob one; each is listed by handle. Screenshots go to .cache/readers-check/.
 """
 import functools
 import http.server
@@ -55,62 +54,38 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         pages.append(page)
     a, b = pages
 
-    # alice: two papers of the latest month
-    for i in range(2):
-        a.locator("li.paper .up[aria-pressed=false]").first.click()
-        a.wait_for_timeout(600)
+    def mark(page, n):
+        for _ in range(n):
+            page.locator("li.paper .up[aria-pressed=false]").first.click()
+            page.wait_for_timeout(800)
 
-    def list_as(page, handle, name, expect_error=None):
-        page.goto(f"{url}?user={handle}")
-        page.get_by_role("link", name="be listed").click()
-        page.fill(".user form input", name)
-        page.click(".user form button[type=submit]")
-        if expect_error:
-            expect(page.locator(".user form .hint")).to_contain_text(expect_error, timeout=10000)
-        else:
-            expect(page.locator(".user")).to_contain_text(f"as {name}", timeout=15000)
-
-    list_as(a, "alice", "alice", expect_error="not your handle")
-    list_as(a, "alice", "Ada L")
-    list_as(b, "bob", "ada l", expect_error="already")
-    list_as(b, "bob", "Bo")
-
-    # alice marks a third paper after listing: her row moves by one
-    a.goto(url)
-    expect(a.locator("li.paper .up:not([disabled])").first).to_be_visible(timeout=30000)
-    a.locator("li.paper .up[aria-pressed=false]").first.click()
+    mark(a, 3)  # the first write lists alice (a recount), the next ones move her row by a step
+    mark(b, 1)
     a.wait_for_timeout(1500)
 
-    for page, me in ((a, "Ada L"), (b, "Bo")):
+    for page, me in ((a, "alice"), (b, "bob")):
         page.goto(url)
         page.click("#readers-open")
         expect(page.locator(".readers-table tbody tr")).to_have_count(2, timeout=15000)
-        rows = page.locator(".readers-table tbody tr").all_inner_texts()
-        print(me, rows)
+        print(me, page.locator(".readers-table tbody tr").all_inner_texts())
         mine = page.locator(".readers-table tr.me")
         expect(mine).to_contain_text(f"{me} (you)")
         expect(mine.locator("a")).to_have_count(2)  # your counts link to your pages
-        expect(page.locator(".readers-table tr:not(.me) a")).to_have_count(0)  # nobody else's do
-        assert "alice" not in page.inner_text("main") and "bob" not in page.inner_text("main").replace("Bo", ""), "a handle shows"
-    ada = a.locator(".readers-table tr.me td").all_inner_texts()
-    assert ada[-1] == "3" and ada[-2] == "0", f"Ada's row: {ada}"
+    rows = a.locator(".readers-table tbody tr").all_inner_texts()
+    assert rows == ["1\talice (you)\t0\t3", "2\tbob\t0\t1"], rows
     a.screenshot(path=OUT / "readers.png")
     a.locator(".readers-table tr.me td a").last.click()
     expect(a.locator(".marks li.mark")).to_have_count(3, timeout=15000)
-    a.goto(f"{url}?user=alice")
-    expect(a.locator(".user")).to_contain_text("as Ada L", timeout=15000)
-    a.screenshot(path=OUT / "handle-page.png")
 
-    # leaving removes the row
-    b.goto(f"{url}?user=bob")
-    b.get_by_role("link", name="leave").click()
-    expect(b.locator(".user")).to_contain_text("not listed", timeout=10000)
-    b.goto(f"{url}?readers")
-    expect(b.locator(".readers-table tbody tr")).to_have_count(1, timeout=15000)
-    b.screenshot(path=OUT / "readers-not-listed.png")
+    # taking back an interest moves the row back
+    a.locator(".marks .unmark").first.click()
+    a.wait_for_timeout(1500)
+    a.goto(f"{url}?readers")
+    expect(a.locator(".readers-table tr.me")).to_contain_text("2", timeout=15000)
+    assert a.locator(".readers-table tr.me td").all_inner_texts()[-1] == "2"
     a.set_viewport_size({"width": 390, "height": 700})
     a.goto(f"{url}?readers")
-    expect(a.locator(".readers-table tbody tr")).to_have_count(1, timeout=15000)
+    expect(a.locator(".readers-table tbody tr")).to_have_count(2, timeout=15000)
     a.screenshot(path=OUT / "readers-phone.png")
 
     if errors:
