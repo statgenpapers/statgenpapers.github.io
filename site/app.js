@@ -236,6 +236,7 @@ function setInterest(month, handle, id, on) {
     // the counts search keeps follow: the listed month's by its listener, any other month's (the Interested page) here
     const kept = search.counts?.get(month);
     if (kept && !(state.view === "list" && month === state.month)) kept[id] = Math.max(0, (kept[id] ?? 0) + (on ? 1 : -1));
+    if (handle === search.mineOf) search.mineNow?.get(month)?.[on ? "add" : "delete"](id);  // and the handle's own, there
   });
 }
 
@@ -299,7 +300,9 @@ function showTip(anchor, text) {
   setTimeout(close, 3000);
 }
 
-function createRow(p, month = state.month) {  // a row belongs to one month: a late click never changes a paper of another
+// A paper's row, on the lists and in results alike. It belongs to one month: a late click never changes a paper of another.
+// `vote`: what its triangle does (results keep their own interest: voteInResult)
+function createRow(p, month = state.month, vote = () => toggleInterest(p.id, month)) {
   const li = $("row").content.firstElementChild.cloneNode(true);
   const q = (sel) => li.querySelector(sel);
   const url = httpUrl(p.url);
@@ -337,7 +340,7 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
     q(".details").hidden = !open;
     q(".toggle").setAttribute("aria-expanded", open);
   }));
-  q(".up").addEventListener("click", () => toggleInterest(p.id, month));  // no hover colour: grey or blue only
+  q(".up").addEventListener("click", () => vote(li));  // no hover colour: grey or blue only
 
   const details = q(".details");
   q(".toggle").hidden = p.added && !p.abstract && a.length <= 4;  // an added paper may have no abstract or authors
@@ -372,13 +375,18 @@ function tidyAbstract(text) {
     .replace(/\( /g, "(").replace(/ ([),;.])(?=[\s),;.]|$)/g, "$1");
 }
 
+// A row's triangle and count, the same on the lists and in results
+function paintUp(li, n, own) {
+  const up = li.querySelector(".up");
+  Object.assign(li.querySelector(".count"), { textContent: n, title: `${n} interested` });
+  up.setAttribute("aria-pressed", own);
+  up.title = state.handle ? (own ? "Not interested any more" : "Interested") : "Log in with a handle to say you are interested";
+}
+
 function updateRow(li, p) {
-  const n = count(p.id), own = mine(p.id), q = (sel) => li.querySelector(sel);
-  q(".count").textContent = n;
+  const n = count(p.id), q = (sel) => li.querySelector(sel);
   li.dataset.count = n;
-  q(".count").title = `${n} interested`;
-  q(".up").setAttribute("aria-pressed", own);
-  q(".up").title = state.handle ? (own ? "Not interested any more" : "Interested") : "Log in with a handle to say you are interested";
+  paintUp(li, n, mine(p.id));
   // not before the counts and the handle's own interest are in: a click would toggle a guess
   q(".up").disabled = !db || state.waiting.has("counts") || state.waiting.has("own");
   li.paper = p;  // the latest copy, for edit and remove
@@ -742,6 +750,7 @@ function setHandle(handle) {
 
 // Another handle, or none: the month shown waits for that handle's interest
 function ownChanged() {
+  Object.assign(search, { mine: null, mineNow: null, mineOf: "" });
   state.own = new Set();
   state.keys = {};
   listenOwn();
@@ -820,12 +829,12 @@ function togglePast(open = $("past").hidden) {
 // once, when the field first opens (about 100 KB a month); the added papers are read from Firestore and kept for
 // COUNTS_KEPT, like the counts. Each paper's text is folded once (lower case, no accents: "meniere" finds "Ménière"). A paper matches when
 // every word of the query is in its title, authors, journal, short name, DOI or abstract; a pasted link searches by its
-// DOI. Papers with every word starting a word of the title or authors come first, then by Score. Interest shows as counts
-// only (one read a month, kept for COUNTS_KEPT): marking stays on the lists.
+// DOI. Papers with every word starting a word of the title or authors come first, then by Score. Each result shows its
+// count (one read a month, kept for COUNTS_KEPT), and its triangle toggles the reader's interest as on the lists.
 const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const queryWords = (query) => [...new Set(fold(query).split(/\s+/).filter(Boolean).map((w) => urlDoi(w) || w))];
 const SEARCH_ROWS = 50;  // shown at first, so that typing stays quick on a slow phone; "show all" shows the rest
-const search = { listed: null, added: null, addedAt: 0, failed: false, counts: null, loadingCounts: null, countsAt: 0, pushed: false, frame: 0, timer: 0, all: false };
+const search = { listed: null, added: null, addedAt: 0, mine: null, mineNow: null, mineOf: "", failed: false, counts: null, loadingCounts: null, countsAt: 0, pushed: false, frame: 0, timer: 0, all: false };
 const COUNTS_KEPT = 5 * 60 * 1000;  // the month documents (counts, topics) are read once and kept this long: a click from
                                     // topic to topic or a new search reads nothing
 
@@ -889,12 +898,30 @@ async function loadSearch() {
       if (!docs) return;
       search.counts = new Map([...(search.counts ?? []), ...docs.map((d) => [d.id, d.get("counts") ?? {}])]);
       docs.forEach((d) => liveTopics(d.get("tags")));
-      if (state.view === "search") showSearch($("search").value);
-      if (state.view === "topic") showTopic(new URLSearchParams(location.search).get("tag"));
+      refreshResults();
     }, (e) => { console.warn("search counts", e); search.loadingCounts = null; });
   const [listed, added] = await Promise.all([listedPapers(), addedPapers()]), ids = new Set(listed.map((x) => x.p.id));
   return [...listed, ...added.filter((x) => !ids.has(x.p.id))];
 }
+
+// The logged-in handle's interest in every month search looks in, so that results show and toggle it as the lists do:
+// one read a month, kept until the handle changes (its votes anywhere update it: setInterest). month -> Set of ids.
+// Search and topic pages show results without it if it fails; the interested page says so.
+function loadMine() {
+  const handle = state.handle;
+  if (!handle) return Promise.resolve(new Map());
+  if (search.mineOf !== handle) Object.assign(search, { mine: null, mineNow: null, mineOf: handle });
+  search.mine ??= connected.then(async () => {
+    if (!db) return new Map();
+    const months = [...state.months, addMonth()];
+    const docs = await Promise.all(months.map((m) => fb.getDoc(interestRef(m, handle))));
+    return new Map(docs.map((d, i) => [months[i], new Set(d.get("papers") ?? [])]));
+  }).then((mine) => (handle === search.mineOf && (search.mineNow = mine), mine),
+    (e) => { search.mine = null; throw e; });  // read again next time
+  return search.mine;
+}
+
+const noMine = (e) => (console.warn("own interest", e), new Map());
 
 // Typing: the results follow at the next frame. The first change adds a history entry; later ones update it, at most every
 // 300 ms (Safari refuses more than 100 address changes in 30 s).
@@ -978,15 +1005,13 @@ function excerpt(paper, words) {
   return `${start ? "…" : ""}${text.slice(start, end < 0 ? undefined : end)}${end < 0 ? "" : "…"}`;
 }
 
-// A list row with the words marked (an author who matches is named even from the middle of a long list), the month's list
-// linked, and the interest count without its button
-function searchRow(paper, words) {
-  const { p, month } = paper, li = createRow(p, month), q = (sel) => li.querySelector(sel);
+// A row of search, topic or interested results: the list's row, with the words marked (an author who matches is named
+// even from the middle of a long list) and the month's list linked
+function resultRow(paper, words) {
+  const { p, month } = paper, li = createRow(p, month, (row) => voteInResult(p.id, month, row)), q = (sel) => li.querySelector(sel);
   const a = p.authors || [], middle = a.length > 4 ? a.slice(2, a.length === 100 ? undefined : -2) : [];
   const named = middle.filter((name) => words.some((w) => find(fold(name), w).start)).slice(0, 2);
-  const up = q(".up"), n = search.counts?.get(month)?.[p.id] ?? 0;
-  up.replaceWith(Object.assign(el("span", "up static"), { innerHTML: up.innerHTML }));
-  if (search.counts) Object.assign(q(".count"), { textContent: n, title: `${n} interested` });
+  paintVote(li, p.id, month);
   q(".title").removeAttribute("id");  // the month's list, hidden, keeps the ids
   q(".title").replaceChildren(...highlight(p.title, words));
   q(".source").replaceChildren(...highlight(q(".source").textContent, words));
@@ -1003,9 +1028,59 @@ function searchRow(paper, words) {
   return li;
 }
 
+// A result's triangle and count, from the counts and own interest search keeps; `change`: a vote not yet confirmed
+function paintVote(li, id, month, change = 0) {
+  paintUp(li, Math.max(0, (search.counts?.get(month)?.[id] ?? 0) + change),
+    (state.handle && search.mineOf === state.handle && search.mineNow?.get(month)?.has(id)) || false);
+}
+
+// Interest from a search or topic page, in any month: as on the lists, shown at once, undone if it fails
+async function voteInResult(id, month, li) {
+  if (needHandle(async () => { await loadMine(); refreshResults(); })) return;
+  if (writing.has(id)) return;
+  writing.add(id);
+  try {
+    const mine = await loadMine(), own = mine.get(month) ?? new Set(), on = !own.has(id), handle = state.handle;
+    if (!(await signedIn())) return;
+    mine.set(month, own);
+    on ? own.add(id) : own.delete(id);
+    paintVote(li, id, month, on ? 1 : -1);
+    try {
+      await setInterest(month, handle, id, on);
+    } catch (e) {
+      on ? own.delete(id) : own.add(id);
+      throw e;
+    } finally {
+      paintVote(li, id, month);
+    }
+    if (!on) toast("Interest removed.", () => setInterest(month, handle, id, true).then(() => paintVote(li, id, month))
+      .catch((e) => { console.warn(e); toast("Could not undo."); }));
+  } catch (e) {
+    console.warn(e);
+    toast("Not saved; please try again.");
+  } finally {
+    writing.delete(id);
+  }
+}
+
+// Results by month, newest first, then by Score
+const newestFirst = (a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0);
+const resultList = (entries, words = []) => {
+  const list = el("ol", "list");
+  list.append(...entries.map((x) => resultRow(x, words)));
+  return list;
+};
+
+// The search, topic or interested page shown, again: after a login, with the handle's interest
+function refreshResults() {
+  if (state.view === "search") showSearch($("search").value);
+  if (state.view === "topic") showTopic(new URLSearchParams(location.search).get("tag"));
+  if (state.view === "interested") showInterested();
+}
+
 async function showSearch(query) {
   if (state.view !== "search") showPage("search", el("p", "page-head search-head", "Searching…"));
-  const words = queryWords(query), papers = await loadSearch();
+  const words = queryWords(query), [papers] = await Promise.all([loadSearch(), loadMine().catch(noMine)]);
   if (state.view !== "search" || $("search").value !== query) return;  // the reader typed on, or left
   const matches = papers.filter((x) => { const t = fold(topicsOf(x.p.id).join(" ")); return words.every((w) => x.head.includes(w) || x.rest.includes(w) || t.includes(w)); })
     .map((x) => [words.every((w) => find(x.head, w).start), x])  // [first?, paper]
@@ -1016,8 +1091,7 @@ async function showSearch(query) {
   const content = [head];
   if (search.failed) content.push(el("p", "search-head hint error", "Some months did not load; try again later."));
   if (!n) content.push(el("p", "search-head hint", "Search looks in the titles, authors, journals, DOIs and abstracts of every month's list and of the papers added since."));
-  const list = el("ol", "list");
-  list.append(...(search.all ? matches : matches.slice(0, SEARCH_ROWS)).map((x) => searchRow(x, words)));
+  const list = resultList(search.all ? matches : matches.slice(0, SEARCH_ROWS), words);
   content.push(list);
   if (n > list.children.length) {
     const all = Object.assign(el("a", "dashed", `show all ${n}`), { href: "#" }), more = el("p", "search-head");
@@ -1032,10 +1106,9 @@ async function showSearch(query) {
 // is included: its added papers may have topics before its list comes out.
 async function showTopic(name) {
   if (state.view !== "topic") showPage("topic", el("p", "page-head search-head", "Loading…"));
-  const papers = await loadSearch();
+  const [papers] = await Promise.all([loadSearch(), loadMine().catch(noMine)]);
   if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
-  const matches = papers.filter((x) => topicsOf(x.p.id).includes(name))
-    .sort((a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0));
+  const matches = papers.filter((x) => topicsOf(x.p.id).includes(name)).sort(newestFirst);
   const n = matches.length, head = el("p", "page-head search-head", `${papersText(n)} on `);
   head.append(el("b", "", name));
   const all = el("p", "search-head topic-bar");
@@ -1046,9 +1119,7 @@ async function showTopic(name) {
     a.addEventListener("click", link(() => go({ tag: t })));
     all.append(a);
   }
-  const list = el("ol", "list");
-  list.append(...matches.map((x) => searchRow(x, [])));
-  $("page").replaceChildren(head, all, list);
+  $("page").replaceChildren(head, all, resultList(matches));
 }
 
 // ---------------------------------------------------------------- pages of the logged-in handle
@@ -1079,30 +1150,6 @@ function go(params) {
   return route();
 }
 
-// Every paper the logged-in handle is interested in, newest month first: [{ month, paper }]. One read a month, of the
-// handle's interest; a month's data file only if the handle is interested in a paper of it.
-async function myInterest() {
-  await connected;
-  if (!db) throw new Error("Firestore is unavailable");
-  const handle = state.handle, next = addMonth();
-  const months = await Promise.all([...state.months, next].map(async (m) => {  // with the papers added to the month in progress
-    const ids = (await fb.getDoc(interestRef(m, handle))).get("papers") ?? [];
-    if (!ids.length) return [];
-    const papers = new Map();
-    if (m === next) {  // added papers, not yet listed: from Firestore
-      for (const d of await Promise.all(ids.map((id) => fb.getDoc(fb.doc(db, "months", m, "submissions", id))))) {
-        if (d.exists()) papers.set(d.id, addedPaper({ ...d.data(), id: d.id }));
-      }
-    } else {
-      const data = await monthData(m);
-      for (const p of data.papers) papers.set(p.id, p);
-      for (const [id, p] of Object.entries(data.added_papers || {})) papers.set(id, addedPaper({ ...p, id }));
-    }
-    return ids.filter((id) => papers.has(id)).map((id) => ({ month: m, paper: papers.get(id) }));
-  }));
-  return months.reverse().flat();
-}
-
 function showPage(view, ...content) {
   state.view = view;
   listen();  // a handle's page shows no counts: the month's listeners stop
@@ -1127,9 +1174,9 @@ async function showUser() {
   }
   showPage("user", table);
   try {
-    const papers = await myInterest();
+    const papers = await myPapers();
     if (state.view !== "user" || state.handle !== handle) return;
-    total.textContent = `${papersText(papers.length)}`;
+    total.textContent = papersText(papers.length);
   } catch (e) {
     console.warn(e);
     total.replaceWith(el("span", "", "unavailable"));
@@ -1197,70 +1244,29 @@ async function changeHandle(from, to) {
   return moved.reduce((a, b) => a + b, 0);
 }
 
-// By month, newest first: each month's heading links to its list; "not interested" at each paper's right
+// The papers the logged-in handle is interested in, newest first: what its user page counts and its interested page lists
+async function myPapers() {
+  const [papers, mine] = await Promise.all([loadSearch(), loadMine()]);
+  return papers.filter((x) => mine.get(x.month)?.has(x.p.id)).sort(newestFirst);
+}
+
+// The papers the handle is interested in, as search shows them: newest month first, each with its month's list linked.
+// A triangle clicked here takes the interest back (the row stays, to click again) or gives it again.
 async function showInterested() {
-  const handle = state.handle, box = el("div", "marks"), heading = el("p", "page-head", "Papers you are interested in:");
-  box.append(el("p", "empty", "Loading…"));
-  showPage("interested", heading, box);
-  let papers;
+  const handle = state.handle;
+  if (state.view !== "interested") showPage("interested", el("p", "page-head search-head", "Loading…"));
+  let matches;
   try {
-    papers = await myInterest();
+    matches = await myPapers();
   } catch (e) {
     console.warn(e);
-    box.replaceChildren(el("p", "empty", "Unavailable right now; try again later."));
+    if (state.view === "interested") $("page").replaceChildren(el("p", "page-head search-head", "Unavailable right now; try again later."));
     return;
   }
   if (state.view !== "interested" || state.handle !== handle) return;
-  const empty = el("p", "empty", "Nothing yet: click the triangle beside a paper.");
-  const groups = new Map();  // not Map.groupBy: Safari before 17.4 lacks it
-  for (const m of papers) groups.set(m.month, [...(groups.get(m.month) ?? []), m]);
-  // a month whose papers are all taken back hides; with none left, the page says so. The heading counts the papers.
-  const sync = () => {
-    for (const section of box.querySelectorAll("section")) section.hidden = [...section.querySelectorAll("li")].every((li) => li.hidden);
-    empty.remove();
-    if ([...box.querySelectorAll("section")].every((s) => s.hidden)) box.append(empty);
-    const n = box.querySelectorAll("li.mark:not([hidden])").length;
-    heading.textContent = `${papersText(n)} you are interested in:`;
-  };
-  box.replaceChildren(...[...groups].map(([month, items]) => {
-    const head = Object.assign(el("a", "", monthName(month)), { href: `?month=${month}` });
-    head.addEventListener("click", link(() => go({ month })));
-    const list = el("ol", "list");
-    list.append(...items.map(({ paper: p }) => {
-      const li = el("li", "mark"), main = el("div", "main"), title = el("a", "title", p.title), url = httpUrl(p.url);
-      if (url) Object.assign(title, { href: url, target: "_blank", rel: "noopener noreferrer" });
-      main.append(title, " ", el("span", "source", source(p)));
-      const undo = Object.assign(el("a", "dashed unmark", "not interested"), { href: "#" });
-      undo.addEventListener("click", link(async () => {
-        try {
-          if (!(await signedIn())) return;
-          await setInterest(month, handle, p.id, false);
-          li.hidden = true;
-          sync();
-          toast("Removed.", async () => {
-            try {
-              await setInterest(month, handle, p.id, true);
-              li.hidden = false;
-              sync();
-            } catch (e) {
-              console.warn(e);
-              toast("Could not undo.");
-            }
-          });
-        } catch (e) {
-          console.warn(e);
-          toast("Not saved; please try again.");
-        }
-      }));
-      li.append(main, undo);
-      return li;
-    }));
-    const section = el("section");
-    section.append(el("h2", "month-head"), list);
-    section.firstChild.append(head);
-    return section;
-  }));
-  sync();
+  const n = matches.length;
+  $("page").replaceChildren(el("p", "page-head search-head", n ? `${papersText(n)} you are interested in:`
+    : "Nothing yet: click the triangle beside a paper."), resultList(matches));
 }
 
 // ---------------------------------------------------------------- add a paper

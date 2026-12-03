@@ -114,7 +114,7 @@ button:disabled { opacity: .4; cursor: default; }
 #score-help { color: inherit; }
 .title-head .icon:hover, #score-help:hover { color: var(--text); }
 .list { list-style: none; margin: .2rem 0 0; padding: 0; }
-.paper .main, .marks .main { max-width: 44rem; overflow-wrap: anywhere; }  /* a long URL-like title wraps instead of widening the page */  /* titles and abstracts: about 85–95 characters a line at most */
+.paper .main { max-width: 44rem; overflow-wrap: anywhere; }  /* a long URL-like title wraps instead of widening the page */  /* titles and abstracts: about 85–95 characters a line at most */
 .paper { display: grid; grid-template-columns: 1.8rem minmax(0, 1fr) 4.2rem; column-gap: .3rem; padding: .35rem 0 .45rem; align-items: first baseline; }  /* triangle, count and Score sit on the title's first line */
 .empty { padding: 2rem 0; color: var(--muted); }
 .interest { display: flex; align-items: baseline; gap: .2rem; }  /* fixed-width column: a growing count moves nothing */
@@ -184,17 +184,12 @@ a.tag.current { background: var(--accent); color: var(--surface); }
 
 /* search results: the list's rows, with no button in the interest column and a line of the abstract where it matched */
 .search-head { padding-left: 2.1rem; }  /* over the titles, as "Papers of …" */
-.paper .up.static, .paper .up.static:active { display: inline-block; color: var(--muted); cursor: default; }
 .paper .excerpt { margin-top: .15rem; color: var(--body); font-size: var(--fs-meta); }
 .paper mark { background: color-mix(in srgb, #f5d000 35%, transparent); color: inherit; border-radius: 2px; }
 
-/* the user and interested pages: no interest column, so everything starts at the bar's left edge, as on About */
+/* the user page: no interest column, so everything starts at the bar's left edge, as on About */
 .page { margin-top: .9rem; }
 .page-head { margin: 0; }
-.month-head { margin: .9rem 0 0; font-size: var(--fs-body); font-weight: 600; }
-.marks .mark { display: flex; justify-content: space-between; align-items: first baseline; gap: 1.5rem; padding: .35rem 0 .45rem; }
-.marks .unmark { flex: none; color: var(--muted); font-size: var(--fs-meta); }
-.marks .unmark:hover, .marks .unmark:focus-visible { color: var(--error); }
 .user .row { display: grid; grid-template-columns: 8rem 1fr; padding: .15rem 0; }
 .user .label { color: var(--muted); }
 .user a { justify-self: start; }

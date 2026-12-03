@@ -182,6 +182,24 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     except AssertionError:
         searched = False
     check("search finds a listed paper by its journal, and clearing it shows the list again", searched, lambda: a.url)
+    listed3 = count(a, 3).inner_text()
+    a.fill("#search", "test paper")  # every paper: a's interest in 3 shows, and a vote from a result counts on the list
+    hit = lambda n: a.locator("#page li.paper", has_text=f"Test paper {n}")
+    try:
+        expect(hit(2).locator(".count")).to_have_text("0", timeout=15000)
+        shown = hit(3).locator(".up").get_attribute("aria-pressed") == "true" and hit(3).locator(".count").inner_text() == listed3
+        hit(2).locator(".up").click()
+        voted = (hit(2).locator(".up").get_attribute("aria-pressed") == "true" and seen(hit(2).locator(".count"), "1") is not None
+                 and seen(count(b, 2), "1") is not None)
+        hit(2).locator(".up").click()
+        undone = seen(hit(2).locator(".count"), "0") is not None and seen(count(b, 2), "0") is not None
+    except AssertionError:
+        shown = voted = undone = False
+    check("search shows the counts and one's own interest", shown, state)
+    check("a triangle in the results says one is interested, and the list counts it", voted, state)
+    check("and takes it back", undone, state)
+    a.fill("#search", "")
+    expect(a.locator("#listview li.paper")).to_have_count(4, timeout=15000)
 
     # Topics: picked with "+" in one browser, shown in the other; several; cleared the same way
     row(a, 3).hover()
@@ -260,20 +278,21 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     a.click("#toast .undo")
     check("taking interest back offers undo, which restores it", offered and seen(count(b, 3), "2") is not None and pressed(a, 3))
     a.goto(f"{url}?interested=sitecheck_a")
-    mark, heading = a.locator(".marks li", has_text="Test paper 3"), a.locator("#page .page-head")
-    listed = (seen(a.locator(".marks .month-head"), "2099/01") is not None and seen(mark.locator(".unmark"), "not interested") is not None
-              and seen(heading, "1 paper you are interested in:") is not None)
+    mark, heading = a.locator("#page li.paper", has_text="Test paper 3"), a.locator("#page .page-head")
+    listed = (seen(heading, "1 paper you are interested in:") is not None and seen(mark.locator(".sub a").first, "2099/01 list") is not None
+              and mark.locator(".up").get_attribute("aria-pressed") == "true" and seen(mark.locator(".count"), "2") is not None)
     if shots := os.environ.get("SITE_CHECK_SHOTS"):
         a.locator("#page").screenshot(path=f"{shots}/interested.png")
-    mark.locator(".unmark").click()
-    gone = (seen(count(b, 3), "1") is not None and a.locator(".marks section").first.is_hidden() and a.locator(".marks .empty").is_visible()
-            and seen(heading, "0 papers you are interested in:") is not None)
+    mark.locator(".up").click()
+    gone = (seen(count(b, 3), "1") is not None and mark.locator(".up").get_attribute("aria-pressed") == "false"
+            and mark.locator(".count").inner_text() == "1")
     a.click("#toast .undo")
-    check("the interested page counts and lists papers by month, each with not interested and undo",
-          listed and gone and seen(count(b, 3), "2") is not None and mark.is_visible() and seen(heading, "1 paper you are interested in:") is not None)
-    a.locator(".month-head a").click()
+    check("the interested page lists one's papers as search does, and its triangle takes interest back, with undo",
+          listed and gone and seen(count(b, 3), "2") is not None and seen(mark.locator(".count"), "2") is not None
+          and mark.locator(".up").get_attribute("aria-pressed") == "true", state)
+    mark.locator(".sub a").first.click()
     expect(a.locator("li.paper .up:not([disabled])")).to_have_count(4, timeout=15000)
-    check("and a month's heading opens its list", a.evaluate("location.search") == f"?month={MONTH}" and pressed(a, 3))
+    check("and its month's link opens the list", a.evaluate("location.search") == f"?month={MONTH}" and pressed(a, 3))
     row(a, 3).locator(".up").click()
     row(b, 3).locator(".up").click()
     row(b, 4).locator(".up").click()
