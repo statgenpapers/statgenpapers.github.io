@@ -816,15 +816,16 @@ function togglePast(open = $("past").hidden) {
 
 // ---------------------------------------------------------------- search
 
-// Search every listed month in the browser. The month files load once, when the field first opens (about 100 KB a
-// month), and each paper's text is folded once (lower case, no accents: "meniere" finds "Ménière"). A paper matches when
+// Search every listed month in the browser, and the papers added so far to the month in progress. The month files load
+// once, when the field first opens (about 100 KB a month); the added papers are read from Firestore and kept for
+// COUNTS_KEPT, like the counts. Each paper's text is folded once (lower case, no accents: "meniere" finds "Ménière"). A paper matches when
 // every word of the query is in its title, authors, journal, short name, DOI or abstract; a pasted link searches by its
 // DOI. Papers with every word starting a word of the title or authors come first, then by Score. Interest shows as counts
 // only (one read a month, kept for COUNTS_KEPT): marking stays on the lists.
 const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const queryWords = (query) => [...new Set(fold(query).split(/\s+/).filter(Boolean).map((w) => urlDoi(w) || w))];
 const SEARCH_ROWS = 50;  // shown at first, so that typing stays quick on a slow phone; "show all" shows the rest
-const search = { papers: null, failed: false, counts: null, loadingCounts: null, countsAt: 0, pushed: false, frame: 0, timer: 0, all: false };
+const search = { listed: null, added: null, addedAt: 0, failed: false, counts: null, loadingCounts: null, countsAt: 0, pushed: false, frame: 0, timer: 0, all: false };
 const COUNTS_KEPT = 5 * 60 * 1000;  // the month documents (counts, topics) are read once and kept this long: a click from
                                     // topic to topic or a new search reads nothing
 
@@ -843,25 +844,56 @@ function setSearchText(text) {
   fitSearch();
 }
 
-function loadSearch() {
-  search.papers ??= Promise.all([...state.months.map(monthData), loadTopics()]).then((files) => {
+// A paper as search and topic pages use it: its month, and its text folded once
+function searchEntry(p, month) {
+  knowDoi(p);
+  return { p, month, head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
+    rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) };
+}
+
+// The papers of every listed month, from their files: read once
+function listedPapers() {
+  search.listed ??= Promise.all([...state.months.map(monthData), loadTopics()]).then((files) => {
     files.pop();
     search.failed = files.some((f) => f.failed);
-    if (search.failed) search.papers = null;  // tried again on the next search
-    return files.flatMap((data, i) => items(data).map((p) => (knowDoi(p), { p, month: state.months[i],
-      head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
-      rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) })));
+    if (search.failed) search.listed = null;  // tried again on the next search
+    return files.flatMap((data, i) => items(data).map((p) => searchEntry(p, state.months[i])));
   });
+  return search.listed;
+}
+
+// The papers added to the month in progress, with its document's counts and topics: one read of each, kept for COUNTS_KEPT
+function addedPapers() {
+  if (Date.now() - search.addedAt > COUNTS_KEPT) Object.assign(search, { added: null, addedAt: Date.now() });
+  const month = addMonth();
+  search.added ??= connected.then(async () => {
+    if (!db || !month) return [];
+    const [doc, snap] = await Promise.all([fb.getDoc(fb.doc(db, "months", month)),
+      fb.getDocs(fb.query(fb.collection(db, "months", month, "submissions"), fb.orderBy("created"), fb.limit(200)))]);
+    liveTopics(doc.get("tags"));
+    (search.counts ??= new Map()).set(month, doc.get("counts") ?? {});
+    return snap.docs.map((d) => {
+      const s = d.data({ serverTimestamps: "estimate" });
+      return searchEntry(addedPaper({ ...s, id: d.id, created: s.created?.toMillis() ?? Date.now() }), month);
+    });
+  }).catch((e) => { console.warn("papers added to the month in progress", e); search.added = null; return []; });
+  return search.added;
+}
+
+// Every paper search and topic pages look in: the listed months, then the month in progress (a paper listed already
+// is not repeated). The counts of the listed months load beside them, and show once in.
+async function loadSearch() {
   if (Date.now() - search.countsAt > COUNTS_KEPT) Object.assign(search, { loadingCounts: null, countsAt: Date.now() });
   search.loadingCounts ??= connected.then(() => db && Promise.all(state.months.map((m) => fb.getDoc(fb.doc(db, "months", m)))))
     .then((docs) => {
       if (!docs) return;
-      search.counts = new Map(docs.map((d) => [d.id, d.get("counts") ?? {}]));
+      search.counts = new Map([...(search.counts ?? []), ...docs.map((d) => [d.id, d.get("counts") ?? {}])]);
       docs.forEach((d) => liveTopics(d.get("tags")));
       if (state.view === "search") showSearch($("search").value);
       if (state.view === "topic") showTopic(new URLSearchParams(location.search).get("tag"));
     }, (e) => { console.warn("search counts", e); search.loadingCounts = null; });
-  return search.papers;
+  const [listed, added] = await Promise.all([listedPapers(), addedPapers()]), ids = new Set(listed.map((x) => x.p.id));
+  return [...listed, ...added.filter((x) => !ids.has(x.p.id))];
 }
 
 // Typing: the results follow at the next frame. The first change adds a history entry; later ones update it, at most every
@@ -959,7 +991,7 @@ function searchRow(paper, words) {
   q(".title").replaceChildren(...highlight(p.title, words));
   q(".source").replaceChildren(...highlight(q(".source").textContent, words));
   q(".meta").replaceChildren(...highlight(authorLine(a, named), words));
-  const list = Object.assign(el("a", "", `${monthName(month)} list`), { href: `?month=${month}` });
+  const list = Object.assign(el("a", "", month === addMonth() ? `added to ${monthName(month)}` : `${monthName(month)} list`), { href: `?month=${month}` });
   list.addEventListener("click", link(() => go({ month })));
   q(".sub").prepend(list, " · ");
   const line = excerpt(paper, words);
@@ -983,7 +1015,7 @@ async function showSearch(query) {
     ? `${papersText(n)} matching “${query.trim()}”` : `No papers matching “${query.trim()}”`);
   const content = [head];
   if (search.failed) content.push(el("p", "search-head hint error", "Some months did not load; try again later."));
-  if (!n) content.push(el("p", "search-head hint", "Search looks in the titles, authors, journals, DOIs and abstracts of every month's list."));
+  if (!n) content.push(el("p", "search-head hint", "Search looks in the titles, authors, journals, DOIs and abstracts of every month's list and of the papers added since."));
   const list = el("ol", "list");
   list.append(...(search.all ? matches : matches.slice(0, SEARCH_ROWS)).map((x) => searchRow(x, words)));
   content.push(list);
@@ -996,39 +1028,18 @@ async function showSearch(query) {
   $("page").replaceChildren(...content);
 }
 
-// The papers added to the month in progress, with its document's topics and counts, for the topic pages: read when a
-// topic page first opens, and kept for COUNTS_KEPT. [{ p, month }]
-let upcomingPapers = null, upcomingAt = 0;
-function loadUpcoming() {
-  if (Date.now() - upcomingAt > COUNTS_KEPT) [upcomingPapers, upcomingAt] = [null, Date.now()];
-  const month = addMonth();
-  upcomingPapers ??= connected.then(async () => {
-    if (!db || !month) return [];
-    const [doc, snap] = await Promise.all([fb.getDoc(fb.doc(db, "months", month)),
-      fb.getDocs(fb.query(fb.collection(db, "months", month, "submissions"), fb.orderBy("created"), fb.limit(200)))]);
-    liveTopics(doc.get("tags"));
-    (search.counts ??= new Map()).set(month, doc.get("counts") ?? {});
-    return snap.docs.map((d) => {
-      const s = d.data({ serverTimestamps: "estimate" }), p = addedPaper({ ...s, id: d.id, created: s.created?.toMillis() ?? Date.now() });
-      knowDoi(p);
-      return { p, month };
-    });
-  }).catch((e) => { console.warn("topics of the month in progress", e); upcomingPapers = null; return []; });
-  return upcomingPapers;
-}
-
 // Every paper of a topic, newest month first, then by Score; the other topics above, to switch. The month in progress
 // is included: its added papers may have topics before its list comes out.
 async function showTopic(name) {
   if (state.view !== "topic") showPage("topic", el("p", "page-head search-head", "Loading…"));
-  const [listed, added] = await Promise.all([loadSearch(), loadUpcoming()]), papers = [...listed, ...added];
+  const papers = await loadSearch();
   if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
-  const seen = new Set(), matches = papers.filter((x) => topicsOf(x.p.id).includes(name) && !seen.has(x.p.id) && seen.add(x.p.id))
+  const matches = papers.filter((x) => topicsOf(x.p.id).includes(name))
     .sort((a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0));
   const n = matches.length, head = el("p", "page-head search-head", `${papersText(n)} on `);
   head.append(el("b", "", name));
   const all = el("p", "search-head topic-bar");
-  const sizes = new Map(topics.names.map((t) => [t, new Set(papers.filter((x) => topicsOf(x.p.id).includes(t)).map((x) => x.p.id)).size]));
+  const sizes = new Map(topics.names.map((t) => [t, papers.filter((x) => topicsOf(x.p.id).includes(t)).length]));
   for (const t of topics.names) {
     const a = Object.assign(el("a", `tag${t === name ? " current" : ""}`, `${t} ${sizes.get(t)}`), { href: `?${new URLSearchParams({ tag: t })}` });
     if (t === name) a.setAttribute("aria-current", "page");
