@@ -161,6 +161,7 @@ function hideToast() {
   $("toast").replaceChildren();  // empty, not hidden: screen readers announce each new message
 }
 
+const papersText = (n) => `${n} paper${n === 1 ? "" : "s"}`;  // "1 paper", "3 papers"
 const monthName = (m) => m.replace("-", "/");  // 2026-10 -> 2026/10
 const nextMonth = (m) => { const [y, n] = m.split("-").map(Number); return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, "0")}`; };
 // Papers are added to the month in progress, the one after the latest list: its monthly run (on the 10th of the month
@@ -216,7 +217,11 @@ function setInterest(month, handle, id, on) {
   const batch = fb.writeBatch(db);
   batch.set(interestRef(month, handle), { papers: on ? fb.arrayUnion(id) : fb.arrayRemove(id), paper: id }, { merge: true });
   batch.set(fb.doc(db, "months", month), { counts: { [id]: fb.increment(on ? 1 : -1) }, paper: id }, { merge: true });
-  return batch.commit();
+  return batch.commit().then(() => {
+    // the counts search keeps follow: the listed month's by its listener, any other month's (the Interested page) here
+    const kept = search.counts?.get(month);
+    if (kept && !(state.view === "list" && month === state.month)) kept[id] = Math.max(0, (kept[id] ?? 0) + (on ? 1 : -1));
+  });
 }
 
 // A preprint is a preprint: any preprint server is shown as "Preprint", by its name or its URL (10.1101: bioRxiv, medRxiv).
@@ -249,11 +254,13 @@ const link = (handler) => (event) => {
   handler(event);
 };
 
-// A month's data file, fetched once per page load
-const monthFiles = new Map();
+// A month's data file, fetched once per page load; the first month shown was started by index.html (window.early)
+const monthFiles = new Map(), early = window.early ?? { files: {} };
 function monthData(m) {
   if (!monthFiles.has(m)) {
-    monthFiles.set(m, fetch(`data/${m}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+    const started = early.files[m];
+    delete early.files[m];  // a failed one is fetched again
+    monthFiles.set(m, (started ?? fetch(`data/${m}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))))
       .catch((e) => { console.warn(e); monthFiles.delete(m); return { papers: [], failed: true }; }));  // tried again next time
   }
   return monthFiles.get(m);
@@ -509,6 +516,7 @@ function listen() {
   unsubscribe.push(fb.onSnapshot(fb.doc(db, "months", month), LIVE, (snap) => {
     if (!fromServer("counts", snap)) return;
     state.counts = new Map(Object.entries(snap.get("counts") ?? {}));
+    search.counts?.set(month, snap.get("counts") ?? {});  // search and the topic pages keep this month's counts current
     liveTopics(snap.get("tags"));
     arrived("counts");
   }, (e) => { console.warn("counts", e); arrived("counts"); toast(UNAVAILABLE); }));
@@ -559,12 +567,12 @@ function arrived(name) {
 function saveMarks() {
   if (state.waiting.size) return;  // not before every first snapshot is in
   const saved = { counts: Object.fromEntries(state.counts), own: [...state.own], handle: state.handle, subs: upcoming() ? state.subs : [] };
-  try { localStorage.setItem(`marks:${state.month}`, JSON.stringify(saved)); } catch {}
+  store(`marks:${state.month}`, JSON.stringify(saved));
 }
 
 function readMarks(month) {
   try {
-    const saved = JSON.parse(localStorage.getItem(`marks:${month}`));
+    const saved = JSON.parse(store(`marks:${month}`));
     if (!saved) return null;
     return { counts: new Map(Object.entries(saved.counts ?? {})), own: new Set(saved.handle === state.handle ? saved.own : []),
       subs: saved.subs ?? [] };
@@ -712,7 +720,7 @@ function store(key, value) {
 
 function setHandle(handle) {
   state.handle = handle;
-  try { handle ? localStorage.setItem("handle", handle) : localStorage.removeItem("handle"); } catch {}
+  store("handle", handle || null);
   if (!handle) forgetHandle();
   ownChanged();
 }
@@ -797,11 +805,13 @@ function togglePast(open = $("past").hidden) {
 // month), and each paper's text is folded once (lower case, no accents: "meniere" finds "Ménière"). A paper matches when
 // every word of the query is in its title, authors, journal, short name, DOI or abstract; a pasted link searches by its
 // DOI. Papers with every word starting a word of the title or authors come first, then by Score. Interest shows as counts
-// only (one read a month): marking stays on the lists.
+// only (one read a month, kept for COUNTS_KEPT): marking stays on the lists.
 const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const queryWords = (query) => [...new Set(fold(query).split(/\s+/).filter(Boolean).map((w) => urlDoi(w) || w))];
 const SEARCH_ROWS = 50;  // shown at first, so that typing stays quick on a slow phone; "show all" shows the rest
-const search = { papers: null, failed: false, counts: null, loadingCounts: null, pushed: false, frame: 0, timer: 0, all: false };
+const search = { papers: null, failed: false, counts: null, loadingCounts: null, countsAt: 0, pushed: false, frame: 0, timer: 0, all: false };
+const COUNTS_KEPT = 5 * 60 * 1000;  // the month documents (counts, topics) are read once and kept this long: a click from
+                                    // topic to topic or a new search reads nothing
 
 // The open field grows with a query longer than its 10rem: its text is measured, in em, so the width follows the font size of
 // a phone or a wider screen.
@@ -827,6 +837,7 @@ function loadSearch() {
       head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
       rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) })));
   });
+  if (Date.now() - search.countsAt > COUNTS_KEPT) Object.assign(search, { loadingCounts: null, countsAt: Date.now() });
   search.loadingCounts ??= connected.then(() => db && Promise.all(state.months.map((m) => fb.getDoc(fb.doc(db, "months", m)))))
     .then((docs) => {
       if (!docs) return;
@@ -954,7 +965,7 @@ async function showSearch(query) {
     .sort(([af, a], [bf, b]) => bf - af || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0) || b.month.localeCompare(a.month))
     .map(([, x]) => x);
   const n = matches.length, head = el("p", "page-head search-head", n
-    ? `${n} paper${n === 1 ? "" : "s"} matching “${query.trim()}”` : `No papers matching “${query.trim()}”`);
+    ? `${papersText(n)} matching “${query.trim()}”` : `No papers matching “${query.trim()}”`);
   const content = [head];
   if (search.failed) content.push(el("p", "search-head hint error", "Some months did not load; try again later."));
   if (!n) content.push(el("p", "search-head hint", "Search looks in the titles, authors, journals, DOIs and abstracts of every month's list."));
@@ -977,7 +988,7 @@ async function showTopic(name) {
   if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
   const seen = new Set(), matches = papers.filter((x) => topicsOf(x.p.id).includes(name) && !seen.has(x.p.id) && seen.add(x.p.id))
     .sort((a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0));
-  const n = matches.length, head = el("p", "page-head search-head", `${n} paper${n === 1 ? "" : "s"} on `);
+  const n = matches.length, head = el("p", "page-head search-head", `${papersText(n)} on `);
   head.append(el("b", "", name));
   const all = el("p", "search-head topic-bar");
   const sizes = new Map(topics.names.map((t) => [t, new Set(papers.filter((x) => topicsOf(x.p.id).includes(t)).map((x) => x.p.id)).size]));
@@ -1005,7 +1016,6 @@ function route() {
   }
   setSearchText("");
   search.pushed = false;
-  search.loadingCounts = null;  // the next search reads the counts afresh: the reader may have marked papers since
   clearTimeout(search.timer);  // a late address update of a search left
   if (q.get("tag")) return showTopic(q.get("tag"));
   if (own(q.get("user"))) return showUser();
@@ -1071,7 +1081,7 @@ async function showUser() {
   try {
     const papers = await myInterest();
     if (state.view !== "user" || state.handle !== handle) return;
-    total.textContent = `${papers.length} paper${papers.length === 1 ? "" : "s"}`;
+    total.textContent = `${papersText(papers.length)}`;
   } catch (e) {
     console.warn(e);
     total.replaceWith(el("span", "", "unavailable"));
@@ -1102,7 +1112,7 @@ function handleForm(from, shown) {
       if (moved === null) return (say.textContent = "Someone uses this handle already."), say.classList.add("error");
       setHandle(to);
       go({ user: to });
-      toast(`Your handle is now ${to}: ${moved} paper${moved === 1 ? "" : "s"} moved with it.`);
+      toast(`Your handle is now ${to}: ${papersText(moved)} moved with it.`);
     } catch (e) {
       console.warn(e);
       say.textContent = "The handle was not changed. Please try again later.";
@@ -1162,7 +1172,7 @@ async function showInterested() {
     empty.remove();
     if ([...box.querySelectorAll("section")].every((s) => s.hidden)) box.append(empty);
     const n = box.querySelectorAll("li.mark:not([hidden])").length;
-    heading.textContent = `${n} paper${n === 1 ? "" : "s"} you are interested in:`;
+    heading.textContent = `${papersText(n)} you are interested in:`;
   };
   box.replaceChildren(...[...groups].map(([month, items]) => {
     const head = Object.assign(el("a", "", monthName(month)), { href: `?month=${month}` });
@@ -1511,19 +1521,17 @@ async function copyTable() {
   const shown = visible(), text = tableText(shown);
   try {
     await navigator.clipboard.writeText(text);
-    toast(`Copied ${shown.length} paper${shown.length === 1 ? "" : "s"}: ${TABLE_HEADER.join(", ")}.`);
+    toast(`Copied ${papersText(shown.length)}: ${TABLE_HEADER.join(", ")}.`);
   } catch {
     toast("Copying is blocked in this browser.");
   }
 }
 
 async function init() {
-  try { const saved = (localStorage.getItem("handle") || "").toLowerCase(); if (HANDLE.test(saved)) state.handle = saved; } catch {}
-  // The month index and the listed month the address names load together, not one after the other: a month before
-  // the current one has a list (or, before the 10th, is the month in progress, whose file then fails quietly).
-  const index = fetch("data/index.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { months: [] }), () => ({ months: [] }));
-  const named = new URLSearchParams(location.search).get("month") ?? "";
-  if (/^20\d\d-(0[1-9]|1[0-2])$/.test(named) && named < new Date().toISOString().slice(0, 7)) monthData(named);
+  const saved = (store("handle") || "").toLowerCase();
+  if (HANDLE.test(saved)) state.handle = saved;
+  // The month index and the file of the month to show were started by index.html, before this file loaded
+  const index = (early.index ?? fetch("data/index.json", { cache: "no-cache" }).then((r) => r.json())).catch(() => ({ months: [] }));
   connect();  // in parallel with the month index; listening starts once a month is shown
   loadTopics().then(() => state.view === "list" && render());  // the tags of tags.tsv join the rows when they arrive
   $("copy").addEventListener("click", link(copyTable));
