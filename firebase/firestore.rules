@@ -41,7 +41,7 @@ service cloud.firestore {
     }
     // The topics a paper may have: the same list as TOPICS in site/app.js (rules.test.js checks)
     function topics() {
-      return ['rare coding', 'fine-mapping', 'risk prediction', 'molQTL', 'single-cell',
+      return ['rare coding', 'rare noncoding', 'fine-mapping', 'risk prediction', 'molQTL', 'single-cell',
         'genetic architecture', 'ancestry', 'variant effect predictor', 'machine learning', 'evolution'];
     }
     // One paper's topics set, to distinct topics of the list (an empty list clears them); nothing else changed
