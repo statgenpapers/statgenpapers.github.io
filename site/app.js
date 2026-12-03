@@ -35,9 +35,8 @@ const rows = new Map();  // paper id -> <li>
 
 // Topic tags: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}), read with the counts, so no extra
 // read. The topics are the list TOPICS, which firestore.rules repeats.
-const TOPICS = ["rare coding", "fine-mapping", "PRS", "molecular QTL", "single-cell", "TWAS / colocalization", "heritability",
-  "genetic correlation", "causal inference", "G×E", "ancestry", "variant effect prediction", "structural variants",
-  "family / within-family"];
+const TOPICS = ["rare coding", "fine-mapping", "PRS", "QTL / TWAS", "single-cell",
+  "heritability / genetic correlation", "causal inference", "ancestry", "variant effect"];
 const MAX_TOPICS = 3;
 const topics = { names: TOPICS, live: new Map() };
 const topicsOf = (id) => topics.live.get(id) ?? [];

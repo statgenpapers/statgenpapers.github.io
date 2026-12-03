@@ -190,11 +190,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     pick.locator("label", has_text="PRS").click()
     dt = seen(row(b, 3).locator("a.tag"), "PRS")
     check(f"a topic picked in one browser shows on the paper in the other ({dt and round(dt, 2)} s)", dt is not None and dt < 5)
-    for name in ("heritability", "ancestry"):
+    for name in ("single-cell", "ancestry"):
         pick.locator("label", has_text=name).click()
     check("a paper takes at most 3 topics", pick.locator("input:not(:checked):not(:disabled)").count() == 0
-          and seen(row(b, 3).locator(".tags"), "PRSheritabilityancestry") is not None)
-    for name in ("PRS", "heritability", "ancestry"):
+          and seen(row(b, 3).locator(".tags"), "PRSsingle-cellancestry") is not None)
+    for name in ("PRS", "single-cell", "ancestry"):
         pick.locator("label", has_text=name).click()
     a.keyboard.press("Escape")
     check("and they can be cleared", seen(row(b, 3).locator(".tags"), "") is not None and a.locator(".topic-pick").count() == 0)

@@ -271,8 +271,8 @@ test("the rules' topics are the site's TOPICS", () => {
 test("a signed-in browser sets, changes and clears a paper's topics; the counts stay", async () => {
   await assertSucceeds(setTopics("uid-b", P, ["rare coding", "PRS"]));
   assert(JSON.stringify(await tagsOf(P)) === '["rare coding","PRS"]');
-  await assertSucceeds(setTopics("uid-c", P, ["heritability"]));
-  await assertSucceeds(setTopics("uid-c", Q, ["G×E", "TWAS / colocalization", "ancestry"]));
+  await assertSucceeds(setTopics("uid-c", P, ["heritability / genetic correlation"]));
+  await assertSucceeds(setTopics("uid-c", Q, ["variant effect", "QTL / TWAS", "ancestry"]));
   await assertSucceeds(setTopics("uid-b", P, []));
   assert((await tagsOf(P)).length === 0 && await count(M, P) === 1);
   await assertSucceeds(interest("uid-b", "bob", P, true));  // counts still move with topics in the document
@@ -281,7 +281,8 @@ test("a signed-in browser sets, changes and clears a paper's topics; the counts 
 test("topics: only from the list, at most 3, no repeats, one paper a write, nothing else changed", async () => {
   await assertFails(setTopics(null, P, ["PRS"]));
   await assertFails(setTopics("uid-b", P, ["spam"]));
-  await assertFails(setTopics("uid-b", P, ["PRS", "heritability", "ancestry", "G×E"]));
+  await assertFails(setTopics("uid-b", P, ["G×E"]));
+  await assertFails(setTopics("uid-b", P, ["PRS", "single-cell", "ancestry", "variant effect"]));
   await assertFails(setTopics("uid-b", P, ["PRS", "PRS"]));
   await assertFails(setTopics("uid-b", P, "PRS"));
   await assertFails(setDoc(monthRef(db("uid-b")), { tags: { [P]: ["PRS"], [Q]: ["PRS"] }, paper: P }, { merge: true }));

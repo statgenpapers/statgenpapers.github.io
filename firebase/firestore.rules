@@ -41,9 +41,8 @@ service cloud.firestore {
     }
     // The topics a paper may have: the same list as TOPICS in site/app.js (rules.test.js checks)
     function topics() {
-      return ['rare coding', 'fine-mapping', 'PRS', 'molecular QTL', 'single-cell', 'TWAS / colocalization', 'heritability',
-        'genetic correlation', 'causal inference', 'G×E', 'ancestry', 'variant effect prediction', 'structural variants',
-        'family / within-family'];
+      return ['rare coding', 'fine-mapping', 'PRS', 'QTL / TWAS', 'single-cell',
+        'heritability / genetic correlation', 'causal inference', 'ancestry', 'variant effect'];
     }
     // One paper's topics set, to at most 3 distinct topics of the list (an empty list clears them); nothing else changed
     function topicChange() {
