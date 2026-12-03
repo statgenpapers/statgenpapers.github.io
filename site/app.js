@@ -991,7 +991,7 @@ function searchRow(paper, words) {
   q(".title").replaceChildren(...highlight(p.title, words));
   q(".source").replaceChildren(...highlight(q(".source").textContent, words));
   q(".meta").replaceChildren(...highlight(authorLine(a, named), words));
-  const list = Object.assign(el("a", "", month === addMonth() ? `added to ${monthName(month)}` : `${monthName(month)} list`), { href: `?month=${month}` });
+  const list = Object.assign(el("a", "", `${monthName(month)} list`), { href: `?month=${month}` });
   list.addEventListener("click", link(() => go({ month })));
   q(".sub").prepend(list, " · ");
   const line = excerpt(paper, words);
