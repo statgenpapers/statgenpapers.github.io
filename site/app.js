@@ -105,7 +105,7 @@ function topicPicker(p, month, anchor) {
     }
   }
   box.append(line);
-  const note = el("p", "hint", "Click to add or remove; anyone logged in can. Add new tags in ");  // tags.tsv on GitHub, edited by pull request
+  const note = el("p", "hint", "Click to add or remove. Add new tags in ");  // tags.tsv on GitHub, edited by pull request
   note.append(Object.assign(el("a", "", "GitHub repo"), { href: "https://github.com/statgenpapers/statgenpapers.github.io/blob/main/site/data/tags.tsv",
     target: "_blank", rel: "noopener" }), ".");
   box.append(note);
