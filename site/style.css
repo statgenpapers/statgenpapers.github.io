@@ -138,7 +138,7 @@ button:disabled { opacity: .4; cursor: default; }
 /* topic tags (prototype): grey pills after the journal and date; a click lists every paper of the topic; "+" picks them */
 .topics { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .3rem; margin-left: .3em; vertical-align: baseline; }
 .tags { display: contents; }
-a.tag, span.tag { display: inline-block; padding: 0 .5em; border-radius: 999px; font-size: 11px; line-height: 1.6; white-space: nowrap;
+a.tag, span.tag { display: inline-block; padding: 0 .5em; border-radius: var(--radius); font-size: 11px; line-height: 1.6; white-space: nowrap;
   background: var(--subtle); color: var(--muted); text-decoration: none; }  /* one quiet grey for every topic */
 a.tag:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
 a.tag.current { background: var(--accent); color: var(--surface); }
