@@ -32,6 +32,27 @@ const state = {
   waiting: new Set(),  // first snapshots not yet in: "counts", "own" (logged in), "subs" (the month in progress)
 };
 const rows = new Map();  // paper id -> <li>
+
+// Topic tags (prototype): data/tags.json, {topic: [paper id, ...]}, one static file fetched once, after the list
+const topics = { names: [], byId: new Map() };
+const topicsOf = (id) => topics.byId.get(id) || [];
+let topicsLoaded = null;
+function loadTopics() {
+  topicsLoaded ??= fetch("data/tags.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {}), () => ({})).then((tags) => {
+    for (const [name, ids] of Object.entries(tags)) {
+      topics.names.push(name);
+      for (const id of ids) topics.byId.set(id, [...topicsOf(id), name]);
+    }
+  });
+  return topicsLoaded;
+}
+function topicLinks(id) {
+  return topicsOf(id).map((name) => {
+    const a = Object.assign(el("a", "tag", name), { href: `?${new URLSearchParams({ tag: name })}`, title: `Every paper on ${name}` });
+    a.addEventListener("click", link(() => go({ tag: name })));
+    return a;
+  });
+}
 const writing = new Set();  // paper ids with an interest write in flight: a second click must wait for it
 let fb = null, db = null, app = null, unsubscribe = [], stopOwn = null, offline = false;  // offline: Firebase failed to load
 let dbReady, afterLogin = null;  // afterLogin: the action that asked for a handle, run once one is given
@@ -191,6 +212,7 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
   q(".source").title = p.type === "preprint" ? "" : p.venue_name || "";  // a journal's full name; preprints stay "Preprint"
   const a = p.authors || [], cut = a.length === 100;  // a preprint source may cut the list at 100 authors
   q(".meta").textContent = authorLine(a);
+  q(".tags").replaceChildren(...topicLinks(p.id));
   q(".added-icon").hidden = !p.added;  // an added paper: a person-plus icon at the Score column's left edge
   q(".added-icon").addEventListener("click", (event) => showTip(event.currentTarget, "Added by someone."));
   q(".edit-own").addEventListener("click", link(() => editSubmission(li.paper)));
@@ -267,7 +289,7 @@ function render() {
   if (state.view === "list" && !state.data) return renderBar();  // the list shows as soon as its file is in
   const before = new Map([...list.children].map((li) => [li, li.getBoundingClientRect().top]));
   const nodes = visible().map((p) => {
-    const content = JSON.stringify([p.title, p.url, p.journal, p.date, p.authors, p.abstract]);  // an added paper can be edited
+    const content = JSON.stringify([p.title, p.url, p.journal, p.date, p.authors, p.abstract, topicsOf(p.id)]);  // an added paper can be edited
     if (rows.get(p.id)?.content !== content) rows.set(p.id, Object.assign(createRow(p), { content }));
     updateRow(rows.get(p.id), p);
     return rows.get(p.id);
@@ -342,7 +364,7 @@ function renderBar() {
   syncExpanded();
   syncAccountSep();
   document.title = { list: upcoming() ? "Next month · StatGenPapers" : listed && state.month !== state.months.at(-1) ? `${monthName(state.month)} · StatGenPapers` : "StatGenPapers",
-    search: "Search · StatGenPapers", user: "Your handle · StatGenPapers", interested: "Interested · StatGenPapers" }[state.view];
+    search: "Search · StatGenPapers", topic: "Topic · StatGenPapers", user: "Your handle · StatGenPapers", interested: "Interested · StatGenPapers" }[state.view];
 }
 
 // When the account block wraps onto two lines, the "|" after "interested" ends a line: hide it.
@@ -708,12 +730,13 @@ function setSearchText(text) {
 }
 
 function loadSearch() {
-  search.papers ??= Promise.all(state.months.map(monthData)).then((files) => {
+  search.papers ??= Promise.all([...state.months.map(monthData), loadTopics()]).then((files) => {
+    files.pop();
     search.failed = files.some((f) => f.failed);
     if (search.failed) search.papers = null;  // tried again on the next search
     return files.flatMap((data, i) => items(data).map((p) => ({ p, month: state.months[i],
       head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
-      rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) })));
+      rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${topicsOf(p.id).join(" ")} ${p.abstract || ""}`) })));
   });
   search.loadingCounts ??= connected.then(() => db && Promise.all(state.months.map((m) => fb.getDoc(fb.doc(db, "months", m)))))
     .then((docs) => {
@@ -856,6 +879,28 @@ async function showSearch(query) {
   $("page").replaceChildren(...content);
 }
 
+// Every paper of a topic, newest month first, then by Score; the other topics above, to switch
+async function showTopic(name) {
+  showPage("topic", el("p", "page-head search-head", "Loading…"));
+  const papers = await loadSearch();
+  if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
+  const seen = new Set(), matches = papers.filter((x) => topicsOf(x.p.id).includes(name) && !seen.has(x.p.id) && seen.add(x.p.id))
+    .sort((a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0));
+  const n = matches.length, head = el("p", "page-head search-head", `${n} paper${n === 1 ? "" : "s"} on `);
+  head.append(el("b", "", name));
+  const all = el("p", "search-head topic-bar");
+  const sizes = new Map(topics.names.map((t) => [t, new Set(papers.filter((x) => topicsOf(x.p.id).includes(t)).map((x) => x.p.id)).size]));
+  for (const t of topics.names) {
+    const a = Object.assign(el("a", `tag${t === name ? " current" : ""}`, `${t} ${sizes.get(t)}`), { href: `?${new URLSearchParams({ tag: t })}` });
+    if (t === name) a.setAttribute("aria-current", "page");
+    a.addEventListener("click", link(() => go({ tag: t })));
+    all.append(a, " ");
+  }
+  const list = el("ol", "list");
+  list.append(...matches.map((x) => searchRow(x, [])));
+  $("page").replaceChildren(head, all, list);
+}
+
 // ---------------------------------------------------------------- pages of the logged-in handle
 
 // The URL says what to show: ?q=words, ?user=h, ?interested=h, ?month=YYYY-MM, or nothing for the latest month (then named).
@@ -871,6 +916,7 @@ function route() {
   search.pushed = false;
   search.loadingCounts = null;  // the next search reads the counts afresh: the reader may have marked papers since
   clearTimeout(search.timer);  // a late address update of a search left
+  if (q.get("tag")) return showTopic(q.get("tag"));
   if (own(q.get("user"))) return showUser();
   if (own(q.get("interested"))) return showInterested();
   return loadMonth(state.months.includes(month) || month === addMonth() ? month : state.months.at(-1));
@@ -1387,7 +1433,8 @@ async function init() {
   const index = fetch("data/index.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { months: [] }), () => ({ months: [] }));
   const named = new URLSearchParams(location.search).get("month") ?? "";
   if (/^20\d\d-(0[1-9]|1[0-2])$/.test(named) && named < new Date().toISOString().slice(0, 7)) monthData(named);
-  connect();  // in parallel with the month index; listening starts once a month is shown
+  connect();  // in parallel with the month index
+  loadTopics().then(() => state.view === "list" && render());  // tags join the rows when they arrive; listening starts once a month is shown
   $("copy").addEventListener("click", link(copyTable));
   $("download").addEventListener("click", link(downloadTable));
   $("add-open").addEventListener("click", link(async () => {
