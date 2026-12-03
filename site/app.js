@@ -37,8 +37,6 @@ const rows = new Map();  // paper id -> <li>
 const topics = { names: [], byId: new Map() };
 const topicsOf = (id) => (id in topics.edits ? topics.edits[id] : topics.byId.get(id) || []);
 topics.edits = (() => { try { return JSON.parse(localStorage.getItem("topic-edits") || "{}"); } catch { return {}; } })();
-// each topic its own hue: the golden angle apart, by the topic's place in the list, so neighbours never look alike
-const topicColor = (name) => Math.round((topics.names.indexOf(name) * 137.5 + 10) % 360);
 let topicsLoaded = null;
 function loadTopics() {
   topicsLoaded ??= fetch("data/tags.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {}), () => ({})).then((tags) => {
@@ -52,7 +50,6 @@ function loadTopics() {
 function topicLinks(id) {
   return topicsOf(id).map((name) => {
     const a = Object.assign(el("a", "tag", name), { href: `?${new URLSearchParams({ tag: name })}`, title: `Every paper on ${name}` });
-    a.style.setProperty("--h", topicColor(name));
     a.addEventListener("click", link(() => go({ tag: name })));
     return a;
   });
@@ -69,7 +66,6 @@ function topicPicker(p, anchor) {
   for (const name of topics.names) {
     const label = el("label", ""), input = Object.assign(el("input"), { type: "checkbox", checked: topicsOf(p.id).includes(name) });
     const chip = el("span", "tag", name);
-    chip.style.setProperty("--h", topicColor(name));
     input.addEventListener("change", () => {
       const now = topics.names.filter((t) => (t === name ? input.checked : topicsOf(p.id).includes(t)));
       topics.edits[p.id] = now;
@@ -936,7 +932,6 @@ async function showTopic(name) {
   const sizes = new Map(topics.names.map((t) => [t, new Set(papers.filter((x) => topicsOf(x.p.id).includes(t)).map((x) => x.p.id)).size]));
   for (const t of topics.names) {
     const a = Object.assign(el("a", `tag${t === name ? " current" : ""}`, `${t} ${sizes.get(t)}`), { href: `?${new URLSearchParams({ tag: t })}` });
-    a.style.setProperty("--h", topicColor(t));
     if (t === name) a.setAttribute("aria-current", "page");
     a.addEventListener("click", link(() => go({ tag: t })));
     all.append(a);
