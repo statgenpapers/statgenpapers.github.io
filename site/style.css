@@ -148,6 +148,8 @@ a.tag.current { background: var(--accent); color: var(--surface); }
 @media (hover: none) { .tag-add { opacity: 1; } }  /* a phone has no hover: always shown */
 .tag-add:hover { color: var(--accent); border-color: var(--accent); }
 .topic-pick { padding: .35rem .5rem; min-width: 13rem; }
+.topic-pick.to-left { left: auto; right: 0; }
+.topic-pick .hint { max-width: 16rem; }
 .topic-pick label { display: flex; align-items: center; gap: .45rem; padding: .15rem 0; cursor: pointer; }
 .topic-bar { display: flex; flex-wrap: wrap; gap: .35rem .4rem; margin: .5rem 0 .3rem; }
 /* an added paper: a small person-plus icon left of its Score, so the Score is not read as the model's choice */

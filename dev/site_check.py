@@ -183,7 +183,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         searched = False
     check("search finds a listed paper by its journal, and clearing it shows the list again", searched, lambda: a.url)
 
-    # Topics: picked with "+" in one browser, shown in the other; at most 3; cleared the same way
+    # Topics: picked with "+" in one browser, shown in the other; several; cleared the same way
     row(a, 3).hover()
     row(a, 3).locator(".tag-add").click()
     pick = a.locator(".topic-pick")
@@ -192,7 +192,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     check(f"a topic picked in one browser shows on the paper in the other ({dt and round(dt, 2)} s)", dt is not None and dt < 5)
     for name in ("single-cell", "ancestry"):
         pick.locator("label", has_text=name).click()
-    check("a paper takes at most 3 topics", pick.locator("input:not(:checked):not(:disabled)").count() == 0
+    check("a paper takes several topics", pick.locator("input:disabled").count() == 0
           and seen(row(b, 3).locator(".tags"), "PRSsingle-cellancestry") is not None)
     for name in ("PRS", "single-cell", "ancestry"):
         pick.locator("label", has_text=name).click()

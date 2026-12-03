@@ -255,7 +255,7 @@ test("everything else is closed, including the votes of the first version", asyn
   await assertFails(setDoc(doc(db("uid-a"), "other/x"), { a: 1 }));
 });
 
-// Topics: any signed-in browser sets one paper's list, from the site's TOPICS, at most 3
+// Topics: any signed-in browser sets one paper's list, from the site's TOPICS
 const setTopics = (uid, p, list, extra = {}) => setDoc(monthRef(db(uid)), { tags: { [p]: list }, paper: p, ...extra }, { merge: true });
 async function tagsOf(p) {
   let t;
@@ -272,17 +272,17 @@ test("a signed-in browser sets, changes and clears a paper's topics; the counts 
   await assertSucceeds(setTopics("uid-b", P, ["rare coding", "PRS"]));
   assert(JSON.stringify(await tagsOf(P)) === '["rare coding","PRS"]');
   await assertSucceeds(setTopics("uid-c", P, ["heritability / genetic correlation"]));
-  await assertSucceeds(setTopics("uid-c", Q, ["variant effect", "QTL / TWAS", "ancestry"]));
+  await assertSucceeds(setTopics("uid-c", Q, ["variant effect", "molQTL", "ancestry"]));
   await assertSucceeds(setTopics("uid-b", P, []));
   assert((await tagsOf(P)).length === 0 && await count(M, P) === 1);
   await assertSucceeds(interest("uid-b", "bob", P, true));  // counts still move with topics in the document
   assert(await count(M, P) === 2);
 });
-test("topics: only from the list, at most 3, no repeats, one paper a write, nothing else changed", async () => {
+test("topics: only from the list, no repeats, one paper a write, nothing else changed", async () => {
   await assertFails(setTopics(null, P, ["PRS"]));
   await assertFails(setTopics("uid-b", P, ["spam"]));
   await assertFails(setTopics("uid-b", P, ["G×E"]));
-  await assertFails(setTopics("uid-b", P, ["PRS", "single-cell", "ancestry", "variant effect"]));
+  await assertSucceeds(setTopics("uid-b", P, ["PRS", "single-cell", "ancestry", "variant effect"]));  // no cap but the list
   await assertFails(setTopics("uid-b", P, ["PRS", "PRS"]));
   await assertFails(setTopics("uid-b", P, "PRS"));
   await assertFails(setDoc(monthRef(db("uid-b")), { tags: { [P]: ["PRS"], [Q]: ["PRS"] }, paper: P }, { merge: true }));

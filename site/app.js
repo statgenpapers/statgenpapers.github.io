@@ -33,15 +33,38 @@ const state = {
 };
 const rows = new Map();  // paper id -> <li>
 
-// Topic tags: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}), read with the counts, so no extra
-// read. The topics are the list TOPICS, which firestore.rules repeats.
-const TOPICS = ["rare coding", "fine-mapping", "PRS", "QTL / TWAS", "single-cell",
+// Topic tags, from two places, shown together: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}),
+// read with the counts, so no extra read; and data/tags.tsv ("DOI<tab>topic; topic" a line), edited by pull request,
+// one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
+const TOPICS = ["rare coding", "fine-mapping", "PRS", "molQTL", "single-cell",
   "heritability / genetic correlation", "causal inference", "ancestry", "variant effect"];
-const MAX_TOPICS = 3;
-const topics = { names: TOPICS, live: new Map() };
-const topicsOf = (id) => topics.live.get(id) ?? [];
+const topics = { names: TOPICS, live: new Map(), file: new Map(), doi: new Map() };  // file: DOI -> topics; doi: paper id -> DOI
+const readerTopicsOf = (id) => topics.live.get(id) ?? [];
+const fileTopicsOf = (id) => topics.file.get(topics.doi.get(id)) ?? [];
+const topicsOf = (id) => {
+  const reader = readerTopicsOf(id), file = fileTopicsOf(id);
+  return TOPICS.filter((t) => reader.includes(t) || file.includes(t));
+};
+const knowDoi = (p) => { const doi = (p.doi || urlDoi(p.url || "")).toLowerCase(); if (doi) topics.doi.set(p.id, doi); };
+let topicsLoaded = null;
+function loadTopics() {
+  topicsLoaded ??= fetch("data/tags.tsv", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""), () => "").then((text) => {
+    for (const line of text.split("\n")) {
+      if (!line.trim() || line.startsWith("#")) continue;
+      const [doi, list = ""] = line.split("\t"), names = list.split(";").map((t) => t.trim());
+      const key = urlDoi(doi.trim());
+      if (key) topics.file.set(key, TOPICS.filter((t) => names.includes(t) || (topics.file.get(key) ?? []).includes(t)));
+    }
+  });
+  return topicsLoaded;
+}
+const RENAMED = { "QTL / TWAS": "molQTL" };  // a topic's earlier name, as readers may have stored it
 function liveTopics(tags) {  // a month document's tags
-  for (const [id, list] of Object.entries(tags ?? {})) if (Array.isArray(list)) topics.live.set(id, TOPICS.filter((t) => list.includes(t)));
+  for (const [id, stored] of Object.entries(tags ?? {})) {
+    if (!Array.isArray(stored)) continue;
+    const list = stored.map((t) => RENAMED[t] ?? t);
+    topics.live.set(id, TOPICS.filter((t) => list.includes(t)));
+  }
 }
 function topicLinks(id) {
   return topicsOf(id).map((name) => {
@@ -56,26 +79,25 @@ function topicPicker(p, month, anchor) {
   document.querySelector(".topic-pick")?.remove();
   const box = el("div", "popover topic-pick");
   box.setAttribute("role", "group");
-  box.setAttribute("aria-label", `Topics, up to ${MAX_TOPICS}`);
+  box.setAttribute("aria-label", "Topics");
   const inputs = [];
-  const sync = () => {
-    const n = inputs.filter((i) => i.checked).length;
-    for (const i of inputs) i.disabled = !i.checked && n >= MAX_TOPICS;
-  };
   for (const name of topics.names) {
-    const label = el("label", ""), input = Object.assign(el("input"), { type: "checkbox", checked: topicsOf(p.id).includes(name), value: name });
+    const fixed = fileTopicsOf(p.id).includes(name);  // from tags.tsv: changed there, by pull request
+    const label = el("label", ""), input = Object.assign(el("input"), { type: "checkbox", checked: fixed || readerTopicsOf(p.id).includes(name),
+      disabled: fixed, value: name });
+    if (fixed) label.title = "Set in tags.tsv on GitHub";
     input.addEventListener("change", () => {
-      sync();
-      setTopics(p.id, month, inputs.filter((i) => i.checked).map((i) => i.value), anchor.closest(".paper"));
+      setTopics(p.id, month, inputs.filter((i) => i.checked && !i.disabled).map((i) => i.value), anchor.closest(".paper"));
     });
     inputs.push(input);
     label.append(input, el("span", "tag", name));
     box.append(label);
   }
-  box.append(el("p", "hint", `Up to ${MAX_TOPICS}; anyone logged in can change them.`));
-  sync();
+  box.append(el("p", "hint", fileTopicsOf(p.id).length ? "Anyone logged in can change them; greyed ones are set in tags.tsv on GitHub."
+    : "Anyone logged in can change them."));
   anchor.setAttribute("aria-expanded", "true");
   anchor.after(box);
+  if (box.getBoundingClientRect().right > document.documentElement.clientWidth - 8) box.classList.add("to-left");  // near the right edge: opens leftwards
   inputs[0]?.focus();
   const close = (event) => {
     if (event.type === "keydown" ? event.key !== "Escape" : box.contains(event.target) || anchor.contains(event.target)) return;
@@ -267,6 +289,7 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
   q(".source").title = p.type === "preprint" ? "" : p.venue_name || "";  // a journal's full name; preprints stay "Preprint"
   const a = p.authors || [], cut = a.length === 100;  // a preprint source may cut the list at 100 authors
   q(".meta").textContent = authorLine(a);
+  knowDoi(p);
   q(".tags").replaceChildren(...topicLinks(p.id));
   q(".tags").dataset.shown = topicsOf(p.id).join("|");
   q(".tag-add").addEventListener("click", (event) => {
@@ -796,10 +819,11 @@ function setSearchText(text) {
 }
 
 function loadSearch() {
-  search.papers ??= Promise.all(state.months.map(monthData)).then((files) => {
+  search.papers ??= Promise.all([...state.months.map(monthData), loadTopics()]).then((files) => {
+    files.pop();
     search.failed = files.some((f) => f.failed);
     if (search.failed) search.papers = null;  // tried again on the next search
-    return files.flatMap((data, i) => items(data).map((p) => ({ p, month: state.months[i],
+    return files.flatMap((data, i) => items(data).map((p) => (knowDoi(p), { p, month: state.months[i],
       head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
       rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) })));
   });
@@ -1501,6 +1525,7 @@ async function init() {
   const named = new URLSearchParams(location.search).get("month") ?? "";
   if (/^20\d\d-(0[1-9]|1[0-2])$/.test(named) && named < new Date().toISOString().slice(0, 7)) monthData(named);
   connect();  // in parallel with the month index; listening starts once a month is shown
+  loadTopics().then(() => state.view === "list" && render());  // the tags of tags.tsv join the rows when they arrive
   $("copy").addEventListener("click", link(copyTable));
   $("download").addEventListener("click", link(downloadTable));
   $("add-open").addEventListener("click", link(async () => {
