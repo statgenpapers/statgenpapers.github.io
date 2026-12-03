@@ -271,7 +271,7 @@ test("the rules' topics are the site's TOPICS", () => {
 test("a signed-in browser sets, changes and clears a paper's topics; the counts stay", async () => {
   await assertSucceeds(setTopics("uid-b", P, ["rare coding", "PRS"]));
   assert(JSON.stringify(await tagsOf(P)) === '["rare coding","PRS"]');
-  await assertSucceeds(setTopics("uid-c", P, ["heritability / genetic correlation"]));
+  await assertSucceeds(setTopics("uid-c", P, ["genetic architecture"]));
   await assertSucceeds(setTopics("uid-c", Q, ["variant effect", "molQTL", "ancestry"]));
   await assertSucceeds(setTopics("uid-b", P, []));
   assert((await tagsOf(P)).length === 0 && await count(M, P) === 1);

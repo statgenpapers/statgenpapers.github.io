@@ -37,7 +37,7 @@ const rows = new Map();  // paper id -> <li>
 // read with the counts, so no extra read; and data/tags.tsv ("DOI<tab>topic; topic" a line), edited by pull request,
 // one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
 const TOPICS = ["rare coding", "fine-mapping", "PRS", "molQTL", "single-cell",
-  "heritability / genetic correlation", "causal inference", "ancestry", "variant effect", "machine learning"];
+  "genetic architecture", "causal inference", "ancestry", "variant effect", "machine learning"];
 const topics = { names: TOPICS, live: new Map(), file: new Map(), doi: new Map() };  // file: DOI -> topics; doi: paper id -> DOI
 const readerTopicsOf = (id) => topics.live.get(id) ?? [];
 const fileTopicsOf = (id) => topics.file.get(topics.doi.get(id)) ?? [];
@@ -58,7 +58,7 @@ function loadTopics() {
   });
   return topicsLoaded;
 }
-const RENAMED = { "QTL / TWAS": "molQTL" };  // a topic's earlier name, as readers may have stored it
+const RENAMED = { "QTL / TWAS": "molQTL", "heritability / genetic correlation": "genetic architecture" };  // a topic's earlier name, as readers may have stored it
 function liveTopics(tags) {  // a month document's tags
   for (const [id, stored] of Object.entries(tags ?? {})) {
     if (!Array.isArray(stored)) continue;
