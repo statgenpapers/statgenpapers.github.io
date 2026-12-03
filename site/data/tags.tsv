@@ -1,10 +1,10 @@
 # Topic tags of papers, edited by pull request. One paper a line: its DOI, a tab, then topics separated by "; ".
 # Topics come from this list only: rare coding; rare noncoding; fine-mapping; risk prediction; molQTL; single-cell;
 # genetic architecture; ancestry; variant effect predictor;
-# machine learning; evolution
+# machine learning; evolution; drug
 # Example:
 # 10.1038/s41588-026-02787-5	rare coding; genetic architecture
-10.64898/2026.09.21.752570	machine learning
+10.64898/2026.09.21.752570	machine learning; drug
 10.1038/s41586-026-11039-9	genetic architecture; ancestry
 10.64898/2026.11.16.767202	genetic architecture
 10.64898/2026.11.11.765857	single-cell; variant effect predictor; machine learning
@@ -29,3 +29,4 @@
 10.64898/2025.12.20.695738	variant effect predictor; machine learning
 10.64898/2026.11.10.765762	single-cell; machine learning
 10.1038/s41588-026-02844-z	risk prediction; ancestry
+10.64898/2026.11.25.26368975	drug
