@@ -187,14 +187,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     row(a, 3).hover()
     row(a, 3).locator(".tag-add").click()
     pick = a.locator(".topic-pick")
-    pick.locator("label", has_text="PRS").click()
-    dt = seen(row(b, 3).locator("a.tag"), "PRS")
+    pick.locator("label", has_text="risk prediction").click()
+    dt = seen(row(b, 3).locator("a.tag"), "risk prediction")
     check(f"a topic picked in one browser shows on the paper in the other ({dt and round(dt, 2)} s)", dt is not None and dt < 5)
-    for name in ("single-cell", "ancestry"):
+    for name in ("single-cell", "ancestry", "evolution"):
         pick.locator("label", has_text=name).click()
-    check("a paper takes several topics", pick.locator("input:disabled").count() == 0
-          and seen(row(b, 3).locator(".tags"), "PRSsingle-cellancestry") is not None)
-    for name in ("PRS", "single-cell", "ancestry"):
+    check("a paper takes several topics, more than 3", pick.locator("input:disabled").count() == 0
+          and seen(row(b, 3).locator(".tags"), "risk predictionsingle-cellancestryevolution") is not None)
+    for name in ("risk prediction", "single-cell", "ancestry", "evolution"):
         pick.locator("label", has_text=name).click()
     a.keyboard.press("Escape")
     check("and they can be cleared", seen(row(b, 3).locator(".tags"), "") is not None and a.locator(".topic-pick").count() == 0)
