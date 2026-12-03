@@ -149,6 +149,8 @@ a.tag.current { background: var(--accent); color: var(--surface); }
 .tag-add:hover { color: var(--accent); border-color: var(--accent); }
 .topic-pick { width: max-content; max-width: min(26rem, calc(100vw - 1rem)); padding: .5rem .6rem; }
 .topic-pick .hint { margin: .35rem 0 0; }
+.topic-pick .hint a { padding: 0; font-size: inherit; }  /* a link in running text, not a menu item */
+.topic-pick .hint a:hover { background: none; text-decoration: underline; }
 /* the "+" list: every topic, related ones together, as labels that wrap; a chosen one filled blue, its box hidden but focusable */
 .topic-line { display: flex; flex-wrap: wrap; gap: .35rem; }
 .topic-pick .choice { position: relative; display: inline-block; padding: .15em .6em; border-radius: var(--radius); background: var(--subtle); color: var(--muted);

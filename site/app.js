@@ -105,8 +105,10 @@ function topicPicker(p, month, anchor) {
     }
   }
   box.append(line);
-  box.append(el("p", "hint", fileTopicsOf(p.id).length ? "Click to add or remove; anyone logged in can. Faded ones are set in tags.tsv on GitHub."
-    : "Click to add or remove; anyone logged in can."));
+  const note = el("p", "hint", "Add new tags in ");  // tags.tsv on GitHub, edited by pull request
+  note.append(Object.assign(el("a", "", "GitHub repo"), { href: "https://github.com/statgenpapers/statgenpapers.github.io/blob/main/site/data/tags.tsv",
+    target: "_blank", rel: "noopener" }), ".");
+  box.append(note);
   anchor.setAttribute("aria-expanded", "true");
   anchor.after(box);
   const { left, right } = box.getBoundingClientRect(), width = document.documentElement.clientWidth;  // kept on screen, 8px from each edge
