@@ -36,7 +36,7 @@ const rows = new Map();  // paper id -> <li>
 // Topic tags, from two places, shown together: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}),
 // read with the counts, so no extra read; and data/tags.tsv ("DOI<tab>topic; topic" a line), edited by pull request,
 // one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
-// In groups of related topics: a line each in the "+" list; in this order on a paper.
+// In groups of related topics, so related ones sit together in the "+" list and on a paper.
 const TOPIC_GROUPS = [
   ["rare coding", "rare noncoding", "variant effect predictor", "functional assays"],
   ["fine-mapping", "molQTL", "single-cell"],
@@ -89,8 +89,8 @@ function topicPicker(p, month, anchor) {
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", "Topics");
   const inputs = [];
+  const line = el("div", "topic-line");
   for (const group of TOPIC_GROUPS) {
-    const line = el("div", "topic-line");
     for (const name of group) {
       const fixed = fileTopicsOf(p.id).includes(name);  // from tags.tsv: changed there, by pull request
       const label = el("label", "tag choice"), input = Object.assign(el("input"), { type: "checkbox", checked: fixed || readerTopicsOf(p.id).includes(name),
@@ -103,8 +103,8 @@ function topicPicker(p, month, anchor) {
       label.append(input, name);
       line.append(label);
     }
-    box.append(line);
   }
+  box.append(line);
   box.append(el("p", "hint", fileTopicsOf(p.id).length ? "Click to add or remove; anyone logged in can. Faded ones are set in tags.tsv on GitHub."
     : "Click to add or remove; anyone logged in can."));
   anchor.setAttribute("aria-expanded", "true");
