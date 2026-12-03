@@ -269,26 +269,26 @@ test("the rules' topics are the site's TOPICS", () => {
   assert(JSON.stringify(site) === JSON.stringify(rules));
 });
 test("a signed-in browser sets, changes and clears a paper's topics; the counts stay", async () => {
-  await assertSucceeds(setTopics("uid-b", P, ["rare coding", "PRS"]));
-  assert(JSON.stringify(await tagsOf(P)) === '["rare coding","PRS"]');
+  await assertSucceeds(setTopics("uid-b", P, ["rare coding", "risk prediction"]));
+  assert(JSON.stringify(await tagsOf(P)) === '["rare coding","risk prediction"]');
   await assertSucceeds(setTopics("uid-c", P, ["genetic architecture"]));
-  await assertSucceeds(setTopics("uid-c", Q, ["variant effect", "molQTL", "ancestry"]));
+  await assertSucceeds(setTopics("uid-c", Q, ["variant effect predictor", "molQTL", "ancestry"]));
   await assertSucceeds(setTopics("uid-b", P, []));
   assert((await tagsOf(P)).length === 0 && await count(M, P) === 1);
   await assertSucceeds(interest("uid-b", "bob", P, true));  // counts still move with topics in the document
   assert(await count(M, P) === 2);
 });
 test("topics: only from the list, no repeats, one paper a write, nothing else changed", async () => {
-  await assertFails(setTopics(null, P, ["PRS"]));
+  await assertFails(setTopics(null, P, ["risk prediction"]));
   await assertFails(setTopics("uid-b", P, ["spam"]));
   await assertFails(setTopics("uid-b", P, ["G×E"]));
-  await assertSucceeds(setTopics("uid-b", P, ["PRS", "single-cell", "ancestry", "variant effect"]));  // no cap but the list
-  await assertFails(setTopics("uid-b", P, ["PRS", "PRS"]));
-  await assertFails(setTopics("uid-b", P, "PRS"));
-  await assertFails(setDoc(monthRef(db("uid-b")), { tags: { [P]: ["PRS"], [Q]: ["PRS"] }, paper: P }, { merge: true }));
-  await assertFails(setTopics("uid-b", P, ["PRS"], { counts: { [P]: increment(5) } }));
-  await assertFails(setTopics("uid-b", P, ["PRS"], { other: 1 }));
-  await assertSucceeds(setTopics("uid-b", P, ["PRS"]));
+  await assertSucceeds(setTopics("uid-b", P, ["risk prediction", "single-cell", "ancestry", "variant effect predictor"]));  // no cap but the list
+  await assertFails(setTopics("uid-b", P, ["risk prediction", "risk prediction"]));
+  await assertFails(setTopics("uid-b", P, "risk prediction"));
+  await assertFails(setDoc(monthRef(db("uid-b")), { tags: { [P]: ["risk prediction"], [Q]: ["risk prediction"] }, paper: P }, { merge: true }));
+  await assertFails(setTopics("uid-b", P, ["risk prediction"], { counts: { [P]: increment(5) } }));
+  await assertFails(setTopics("uid-b", P, ["risk prediction"], { other: 1 }));
+  await assertSucceeds(setTopics("uid-b", P, ["risk prediction"]));
   // a count write cannot change topics on the side
   await assertFails(setDoc(monthRef(db("uid-b")), { counts: { [Q]: increment(1) }, paper: Q, tags: { [P]: [] } }, { merge: true }));
 });
