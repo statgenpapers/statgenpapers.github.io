@@ -326,7 +326,7 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
   q(".remove-own").addEventListener("click", link(() => removeSubmission(li.paper)));
   if (p.added && p.p_pick == null) {  // next month's page: scored by its run
     q(".pct").textContent = "–";
-    q(".pick").title = `Scored when the ${monthName(state.month)} list comes out, on ${monthName(nextMonth(state.month))}/10`;
+    q(".pick").title = `Scored when the ${monthName(month)} list comes out, on ${monthName(nextMonth(month))}/10`;
   } else if (p.p_pick != null) {
     q(".pct").textContent = `${Math.round(100 * p.p_pick)}%`;
     q(".pick").title = p.added ? "Added by someone; the model's prediction of how likely it is of interest"
@@ -996,10 +996,32 @@ async function showSearch(query) {
   $("page").replaceChildren(...content);
 }
 
-// Every paper of a topic, newest month first, then by Score; the other topics above, to switch
+// The papers added to the month in progress, with its document's topics and counts, for the topic pages: read when a
+// topic page first opens, and kept for COUNTS_KEPT. [{ p, month }]
+let upcomingPapers = null, upcomingAt = 0;
+function loadUpcoming() {
+  if (Date.now() - upcomingAt > COUNTS_KEPT) [upcomingPapers, upcomingAt] = [null, Date.now()];
+  const month = addMonth();
+  upcomingPapers ??= connected.then(async () => {
+    if (!db || !month) return [];
+    const [doc, snap] = await Promise.all([fb.getDoc(fb.doc(db, "months", month)),
+      fb.getDocs(fb.query(fb.collection(db, "months", month, "submissions"), fb.orderBy("created"), fb.limit(200)))]);
+    liveTopics(doc.get("tags"));
+    (search.counts ??= new Map()).set(month, doc.get("counts") ?? {});
+    return snap.docs.map((d) => {
+      const s = d.data({ serverTimestamps: "estimate" }), p = addedPaper({ ...s, id: d.id, created: s.created?.toMillis() ?? Date.now() });
+      knowDoi(p);
+      return { p, month };
+    });
+  }).catch((e) => { console.warn("topics of the month in progress", e); upcomingPapers = null; return []; });
+  return upcomingPapers;
+}
+
+// Every paper of a topic, newest month first, then by Score; the other topics above, to switch. The month in progress
+// is included: its added papers may have topics before its list comes out.
 async function showTopic(name) {
   if (state.view !== "topic") showPage("topic", el("p", "page-head search-head", "Loading…"));
-  const papers = await loadSearch();
+  const [listed, added] = await Promise.all([loadSearch(), loadUpcoming()]), papers = [...listed, ...added];
   if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
   const seen = new Set(), matches = papers.filter((x) => topicsOf(x.p.id).includes(name) && !seen.has(x.p.id) && seen.add(x.p.id))
     .sort((a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0));
