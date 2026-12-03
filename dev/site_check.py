@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     check(f"interest in one browser shows in the other ({dt and round(dt, 2)} s)", dt is not None and dt < 5)
     check("the other browser re-orders the list, animated", order(b)[0] == "3" and b.evaluate("window.moves") > 0)
     check("one's own interest is highlighted (blue), for that handle only", pressed(a, 3) and not pressed(b, 3))
-    check("there is no downvote", a.locator("li.paper button:not(.added-icon, .remove-own)").count() == 4)
+    check("there is no downvote", a.locator("li.paper button:not(.added-icon, .remove-own, .tag-add)").count() == 4)
     describes = row(a, 3).locator(".up").get_attribute("aria-describedby")
     check("a triangle names its paper to screen readers", describes and a.locator(f"#{describes}").inner_text() == "Test paper 3")
     row(b, 3).locator(".toggle").click()
@@ -182,6 +182,22 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     except AssertionError:
         searched = False
     check("search finds a listed paper by its journal, and clearing it shows the list again", searched, lambda: a.url)
+
+    # Topics: picked with "+" in one browser, shown in the other; at most 3; cleared the same way
+    row(a, 3).hover()
+    row(a, 3).locator(".tag-add").click()
+    pick = a.locator(".topic-pick")
+    pick.locator("label", has_text="PRS").click()
+    dt = seen(row(b, 3).locator("a.tag"), "PRS")
+    check(f"a topic picked in one browser shows on the paper in the other ({dt and round(dt, 2)} s)", dt is not None and dt < 5)
+    for name in ("heritability", "ancestry"):
+        pick.locator("label", has_text=name).click()
+    check("a paper takes at most 3 topics", pick.locator("input:not(:checked):not(:disabled)").count() == 0
+          and seen(row(b, 3).locator(".tags"), "PRSheritabilityancestry") is not None)
+    for name in ("PRS", "heritability", "ancestry"):
+        pick.locator("label", has_text=name).click()
+    a.keyboard.press("Escape")
+    check("and they can be cleared", seen(row(b, 3).locator(".tags"), "") is not None and a.locator(".topic-pick").count() == 0)
 
     # Without a connection Firestore answers from its empty cache: the saved counts must stay, and the triangles wait.
     offline = b.context.new_page()

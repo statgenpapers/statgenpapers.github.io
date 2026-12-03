@@ -33,17 +33,23 @@ const state = {
 };
 const rows = new Map();  // paper id -> <li>
 
-// Topic tags (prototype): data/tags.json, {topic: [paper id, ...]}, one static file fetched once, after the list
-const topics = { names: [], byId: new Map() };
-const topicsOf = (id) => (id in topics.edits ? topics.edits[id] : topics.byId.get(id) || []);
-topics.edits = (() => { try { return JSON.parse(localStorage.getItem("topic-edits") || "{}"); } catch { return {}; } })();
+// Topic tags. A paper's topics: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}, read with the
+// counts, so no extra read); else, until a reader sets them, the suggestions in data/tags.json ({topic: [paper id, ...]}),
+// one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
+const TOPICS = ["rare coding", "fine-mapping", "PRS", "molecular QTL", "single-cell", "TWAS / colocalization", "heritability",
+  "genetic correlation", "causal inference", "G×E", "ancestry", "variant effect prediction", "structural variants",
+  "family / within-family"];
+const MAX_TOPICS = 3;
+const topics = { names: TOPICS, seed: new Map(), live: new Map() };
+const topicsOf = (id) => topics.live.get(id) ?? topics.seed.get(id) ?? [];
+function liveTopics(tags) {  // a month document's tags
+  for (const [id, list] of Object.entries(tags ?? {})) if (Array.isArray(list)) topics.live.set(id, TOPICS.filter((t) => list.includes(t)));
+}
 let topicsLoaded = null;
 function loadTopics() {
   topicsLoaded ??= fetch("data/tags.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {}), () => ({})).then((tags) => {
-    for (const [name, ids] of Object.entries(tags)) {
-      topics.names.push(name);
-      for (const id of ids) topics.byId.set(id, [...topicsOf(id), name]);
-    }
+    for (const name of TOPICS) for (const id of tags[name] ?? []) topics.seed.set(id, [...(topics.seed.get(id) ?? []), name]);
+    for (const [id, list] of topics.seed) topics.seed.set(id, list.slice(0, MAX_TOPICS));
   });
   return topicsLoaded;
 }
@@ -55,38 +61,62 @@ function topicLinks(id) {
   });
 }
 
-// "+": a list of every topic, each a checkbox; a change applies at once.
-// Prototype: kept in this browser (localStorage). Live, it would be one write to months/{m}, field `tags`
-// ({paper id: [topic, ...]}), which the page already reads for the counts: no extra read.
-function topicPicker(p, anchor) {
+// "+": every topic, each a checkbox; a change is saved at once, for everyone (one write to months/{m}). At most 3.
+function topicPicker(p, month, anchor) {
   document.querySelector(".topic-pick")?.remove();
   const box = el("div", "popover topic-pick");
   box.setAttribute("role", "group");
-  box.setAttribute("aria-label", "Topics");
+  box.setAttribute("aria-label", `Topics, up to ${MAX_TOPICS}`);
+  const inputs = [];
+  const sync = () => {
+    const n = inputs.filter((i) => i.checked).length;
+    for (const i of inputs) i.disabled = !i.checked && n >= MAX_TOPICS;
+  };
   for (const name of topics.names) {
-    const label = el("label", ""), input = Object.assign(el("input"), { type: "checkbox", checked: topicsOf(p.id).includes(name) });
-    const chip = el("span", "tag", name);
+    const label = el("label", ""), input = Object.assign(el("input"), { type: "checkbox", checked: topicsOf(p.id).includes(name), value: name });
     input.addEventListener("change", () => {
-      const now = topics.names.filter((t) => (t === name ? input.checked : topicsOf(p.id).includes(t)));
-      topics.edits[p.id] = now;
-      try { localStorage.setItem("topic-edits", JSON.stringify(topics.edits)); } catch {}
-      const row = anchor.closest(".paper");
-      row.querySelector(".tags").replaceChildren(...topicLinks(p.id));
-      if (rows.get(p.id) === row) row.content = null;  // re-made at the next render
+      sync();
+      setTopics(p.id, month, inputs.filter((i) => i.checked).map((i) => i.value), anchor.closest(".paper"));
     });
-    label.append(input, chip);
+    inputs.push(input);
+    label.append(input, el("span", "tag", name));
     box.append(label);
   }
+  box.append(el("p", "hint", `Up to ${MAX_TOPICS}; anyone logged in can change them.`));
+  sync();
+  anchor.setAttribute("aria-expanded", "true");
   anchor.after(box);
-  box.querySelector("input")?.focus();
+  inputs[0]?.focus();
   const close = (event) => {
-    if (event.type === "keydown" ? event.key !== "Escape" : box.contains(event.target) || event.target === anchor) return;
+    if (event.type === "keydown" ? event.key !== "Escape" : box.contains(event.target) || anchor.contains(event.target)) return;
     box.remove();
+    anchor.setAttribute("aria-expanded", "false");
     document.removeEventListener("click", close, true);
     document.removeEventListener("keydown", close, true);
     if (event.type === "keydown") anchor.focus();
   };
   setTimeout(() => { document.addEventListener("click", close, true); document.addEventListener("keydown", close, true); });
+}
+
+// A paper's topics: shown at once, then written; put back if the write fails
+async function setTopics(id, month, list, row) {
+  const had = topics.live.has(id) ? topics.live.get(id) : undefined, show = () => {
+    const tags = row?.querySelector(".tags");
+    tags?.replaceChildren(...topicLinks(id));
+    if (tags) tags.dataset.shown = topicsOf(id).join("|");
+  };
+  topics.live.set(id, list);
+  show();
+  try {
+    if (!(await signedIn())) throw new Error("not signed in");
+    await fb.setDoc(fb.doc(db, "months", month), { tags: { [id]: list }, paper: id }, { merge: true });
+  } catch (e) {
+    console.warn("topics", e);
+    had === undefined ? topics.live.delete(id) : topics.live.set(id, had);
+    show();
+    document.querySelector(".topic-pick")?.remove();  // its boxes would show what was not saved
+    toast("The topics were not saved; try again.");
+  }
 }
 const writing = new Set();  // paper ids with an interest write in flight: a second click must wait for it
 let fb = null, db = null, app = null, unsubscribe = [], stopOwn = null, offline = false;  // offline: Firebase failed to load
@@ -248,10 +278,12 @@ function createRow(p, month = state.month) {  // a row belongs to one month: a l
   const a = p.authors || [], cut = a.length === 100;  // a preprint source may cut the list at 100 authors
   q(".meta").textContent = authorLine(a);
   q(".tags").replaceChildren(...topicLinks(p.id));
+  q(".tags").dataset.shown = topicsOf(p.id).join("|");
   q(".tag-add").addEventListener("click", (event) => {
-    if (needHandle(() => topicPicker(p, event.target))) return;
-    document.querySelector(".topic-pick") && event.target.nextElementSibling?.matches(".topic-pick")
-      ? document.querySelector(".topic-pick").remove() : topicPicker(p, event.currentTarget);
+    const add = event.currentTarget;
+    if (needHandle(() => topicPicker(p, month, add))) return;
+    if (add.nextElementSibling?.matches(".topic-pick")) return;  // open: the click outside it closes it
+    topicPicker(p, month, add);
   });
   q(".added-icon").hidden = !p.added;  // an added paper: a person-plus icon at the Score column's left edge
   q(".added-icon").addEventListener("click", (event) => showTip(event.currentTarget, "Added by someone."));
@@ -315,6 +347,9 @@ function updateRow(li, p) {
   // not before the counts and the handle's own interest are in: a click would toggle a guess
   q(".up").disabled = !db || state.waiting.has("counts") || state.waiting.has("own");
   li.paper = p;  // the latest copy, for edit and remove
+  const tags = topicsOf(p.id).join("|");  // changed in place: an open topic list stays open
+  if (q(".tags").dataset.shown !== tags) q(".tags").replaceChildren(...topicLinks(p.id));
+  q(".tags").dataset.shown = tags;
   q(".own").hidden = !ownAdded(p);  // one's own added paper, until the run lists it: edit and remove
 }
 
@@ -329,7 +364,7 @@ function render() {
   if (state.view === "list" && !state.data) return renderBar();  // the list shows as soon as its file is in
   const before = new Map([...list.children].map((li) => [li, li.getBoundingClientRect().top]));
   const nodes = visible().map((p) => {
-    const content = JSON.stringify([p.title, p.url, p.journal, p.date, p.authors, p.abstract, topicsOf(p.id)]);  // an added paper can be edited
+    const content = JSON.stringify([p.title, p.url, p.journal, p.date, p.authors, p.abstract]);  // an added paper can be edited
     if (rows.get(p.id)?.content !== content) rows.set(p.id, Object.assign(createRow(p), { content }));
     updateRow(rows.get(p.id), p);
     return rows.get(p.id);
@@ -461,6 +496,7 @@ function listen() {
   unsubscribe.push(fb.onSnapshot(fb.doc(db, "months", month), LIVE, (snap) => {
     if (!fromServer("counts", snap)) return;
     state.counts = new Map(Object.entries(snap.get("counts") ?? {}));
+    liveTopics(snap.get("tags"));
     arrived("counts");
   }, (e) => { console.warn("counts", e); arrived("counts"); toast(UNAVAILABLE); }));
   if (upcoming()) {
@@ -776,13 +812,15 @@ function loadSearch() {
     if (search.failed) search.papers = null;  // tried again on the next search
     return files.flatMap((data, i) => items(data).map((p) => ({ p, month: state.months[i],
       head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
-      rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${topicsOf(p.id).join(" ")} ${p.abstract || ""}`) })));
+      rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) })));
   });
   search.loadingCounts ??= connected.then(() => db && Promise.all(state.months.map((m) => fb.getDoc(fb.doc(db, "months", m)))))
     .then((docs) => {
       if (!docs) return;
       search.counts = new Map(docs.map((d) => [d.id, d.get("counts") ?? {}]));
+      docs.forEach((d) => liveTopics(d.get("tags")));
       if (state.view === "search") showSearch($("search").value);
+      if (state.view === "topic") showTopic(new URLSearchParams(location.search).get("tag"));
     }, (e) => { console.warn("search counts", e); search.loadingCounts = null; });
   return search.papers;
 }
@@ -898,7 +936,7 @@ async function showSearch(query) {
   if (state.view !== "search") showPage("search", el("p", "page-head search-head", "Searching…"));
   const words = queryWords(query), papers = await loadSearch();
   if (state.view !== "search" || $("search").value !== query) return;  // the reader typed on, or left
-  const matches = papers.filter((x) => words.every((w) => x.head.includes(w) || x.rest.includes(w)))
+  const matches = papers.filter((x) => { const t = fold(topicsOf(x.p.id).join(" ")); return words.every((w) => x.head.includes(w) || x.rest.includes(w) || t.includes(w)); })
     .map((x) => [words.every((w) => find(x.head, w).start), x])  // [first?, paper]
     .sort(([af, a], [bf, b]) => bf - af || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0) || b.month.localeCompare(a.month))
     .map(([, x]) => x);
@@ -921,7 +959,7 @@ async function showSearch(query) {
 
 // Every paper of a topic, newest month first, then by Score; the other topics above, to switch
 async function showTopic(name) {
-  showPage("topic", el("p", "page-head search-head", "Loading…"));
+  if (state.view !== "topic") showPage("topic", el("p", "page-head search-head", "Loading…"));
   const papers = await loadSearch();
   if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
   const seen = new Set(), matches = papers.filter((x) => topicsOf(x.p.id).includes(name) && !seen.has(x.p.id) && seen.add(x.p.id))

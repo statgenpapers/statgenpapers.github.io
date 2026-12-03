@@ -255,6 +255,43 @@ test("everything else is closed, including the votes of the first version", asyn
   await assertFails(setDoc(doc(db("uid-a"), "other/x"), { a: 1 }));
 });
 
+// Topics: any signed-in browser sets one paper's list, from the site's TOPICS, at most 3
+const setTopics = (uid, p, list, extra = {}) => setDoc(monthRef(db(uid)), { tags: { [p]: list }, paper: p, ...extra }, { merge: true });
+async function tagsOf(p) {
+  let t;
+  await env.withSecurityRulesDisabled(async (ctx) => { t = (await getDoc(doc(ctx.firestore(), "months", M))).get("tags")?.[p]; });
+  return t;
+}
+test("the rules' topics are the site's TOPICS", () => {
+  const list = (text, re) => JSON.parse(`[${text.match(re)[1].replace(/'/g, '"')}]`);
+  const site = list(readFileSync(new URL("../site/app.js", import.meta.url), "utf8"), /const TOPICS = \[([^\]]*)\]/);
+  const rules = list(readFileSync(new URL("firestore.rules", import.meta.url), "utf8"), /function topics\(\) \{\s*return \[([^\]]*)\]/);
+  assert(JSON.stringify(site) === JSON.stringify(rules));
+});
+test("a signed-in browser sets, changes and clears a paper's topics; the counts stay", async () => {
+  await assertSucceeds(setTopics("uid-b", P, ["rare coding", "PRS"]));
+  assert(JSON.stringify(await tagsOf(P)) === '["rare coding","PRS"]');
+  await assertSucceeds(setTopics("uid-c", P, ["heritability"]));
+  await assertSucceeds(setTopics("uid-c", Q, ["G×E", "TWAS / colocalization", "ancestry"]));
+  await assertSucceeds(setTopics("uid-b", P, []));
+  assert((await tagsOf(P)).length === 0 && await count(M, P) === 1);
+  await assertSucceeds(interest("uid-b", "bob", P, true));  // counts still move with topics in the document
+  assert(await count(M, P) === 2);
+});
+test("topics: only from the list, at most 3, no repeats, one paper a write, nothing else changed", async () => {
+  await assertFails(setTopics(null, P, ["PRS"]));
+  await assertFails(setTopics("uid-b", P, ["spam"]));
+  await assertFails(setTopics("uid-b", P, ["PRS", "heritability", "ancestry", "G×E"]));
+  await assertFails(setTopics("uid-b", P, ["PRS", "PRS"]));
+  await assertFails(setTopics("uid-b", P, "PRS"));
+  await assertFails(setDoc(monthRef(db("uid-b")), { tags: { [P]: ["PRS"], [Q]: ["PRS"] }, paper: P }, { merge: true }));
+  await assertFails(setTopics("uid-b", P, ["PRS"], { counts: { [P]: increment(5) } }));
+  await assertFails(setTopics("uid-b", P, ["PRS"], { other: 1 }));
+  await assertSucceeds(setTopics("uid-b", P, ["PRS"]));
+  // a count write cannot change topics on the side
+  await assertFails(setDoc(monthRef(db("uid-b")), { counts: { [Q]: increment(1) }, paper: Q, tags: { [P]: [] } }, { merge: true }));
+});
+
 function assert(ok) {
   if (!ok) throw new Error("assertion failed");
 }

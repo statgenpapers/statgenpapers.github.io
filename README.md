@@ -19,12 +19,13 @@ the list, and add papers, which the model learns from. It costs $0 and needs no 
 
 | Firestore path | Content | Read by |
 |---|---|---|
-| `months/YYYY-MM` | `counts`: {paper id: number of handles interested} | Anyone |
+| `months/YYYY-MM` | `counts`: {paper id: number of handles interested}; `tags`: {paper id: up to 3 topics} | Anyone |
 | `months/YYYY-MM/interests/{handle}` | The papers the handle is interested in and the ones it added | Its exact handle; never listed |
 | `months/YYYY-MM/submissions/{id}` | An added paper: journal, title, URL, short name, authors, abstract, date; no handle | Anyone |
 | `months/YYYY-MM/keys/{id}` | An added paper's key, also kept in its adder's `interests/{handle}`; an edit or removal must rewrite it | Nobody |
 
-A write changes one paper's interest and its count together; adding a paper gives it no interest. Added papers can be changed, by a browser that knows the adder's handle, until the 15th
+Topics (tags) come from a fixed list (`TOPICS` in `site/app.js`, repeated in the rules); any logged-in reader sets a
+paper's, one paper per write; until then a paper shows the suggestions in `site/data/tags.json` (`dev/tags.py`). A write changes one paper's interest and its count together; adding a paper gives it no interest. Added papers can be changed, by a browser that knows the adder's handle, until the 15th
 of the next month. The handle `admin` added the cold start's picks and is frozen.
 
 ## Common tasks

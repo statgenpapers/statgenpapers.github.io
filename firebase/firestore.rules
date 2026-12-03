@@ -5,6 +5,8 @@ rules_version = '2';
 // months/{YYYY-MM}: { counts: {paper id: handles interested}, paper: "<the id the last write changed>" }
 //   Public. A write moves one paper's count by one, never below 0, or drops the count of an added paper removed in the
 //   same batch. Interest only orders the list: the model learns from added papers.
+//   Also { tags: {paper id: [topic, ...]} }: a paper's topics, set by any logged-in reader, from TOPICS, at most 3;
+//   a write sets one paper's list and changes nothing else. No reader is named; the model never reads them.
 //
 // months/{YYYY-MM}/interests/{handle}: { papers: [ids], added: [ids of papers the handle added],
 //   keys: {id: key of a paper the handle added}, paper: "<id changed>" }
@@ -35,14 +37,34 @@ service cloud.firestore {
 
     match /months/{month} {
       allow get: if true;
-      allow create, update: if signedIn() && validMonth(month) && countChange(month);
+      allow create, update: if signedIn() && validMonth(month) && (countChange(month) || topicChange());
     }
+    // The topics a paper may have: the same list as TOPICS in site/app.js (rules.test.js checks)
+    function topics() {
+      return ['rare coding', 'fine-mapping', 'PRS', 'molecular QTL', 'single-cell', 'TWAS / colocalization', 'heritability',
+        'genetic correlation', 'causal inference', 'G×E', 'ancestry', 'variant effect prediction', 'structural variants',
+        'family / within-family'];
+    }
+    // One paper's topics set, to at most 3 distinct topics of the list (an empty list clears them); nothing else changed
+    function topicChange() {
+      let after = request.resource.data;
+      let before = resource == null ? {} : resource.data;
+      let p = after.get('paper', '');
+      let tags = after.get('tags', {});
+      return after.keys().hasOnly(['counts', 'paper', 'tags']) && after.get('counts', {}) == before.get('counts', {})
+        && validPaper(p) && tags is map && tags.size() <= 2000
+        && tags.diff(before.get('tags', {})).affectedKeys().hasOnly([p]) && p in tags
+        && tags[p] is list && tags[p].size() <= 3 && tags[p].toSet().size() == tags[p].size()
+        && tags[p].toSet().hasOnly(topics());
+    }
+    function before0(r) { return r == null ? {} : r.data; }
     // One count up or down by one, not below 0; or an added paper's count dropped with the paper
     function countChange(m) {
       let after = request.resource.data;
       let before = resource == null ? {} : resource.data.get('counts', {});
       let p = after.get('paper', '');
-      return after.keys().hasOnly(['counts', 'paper']) && after.counts is map && after.counts.size() <= 1000
+      return after.keys().hasOnly(['counts', 'paper', 'tags']) && after.get('tags', {}) == before0(resource).get('tags', {})
+        && after.counts is map && after.counts.size() <= 1000
         && validPaper(p) && after.counts.diff(before).affectedKeys().hasOnly([p])
         && (p in after.counts
           ? after.counts[p] is int && (after.counts[p] == before.get(p, 0) + 1
