@@ -193,7 +193,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     for name in ("single-cell", "ancestry", "evolution"):
         pick.locator("label", has_text=name).click()
     check("a paper takes several topics, more than 3", pick.locator("input:disabled").count() == 0
-          and seen(row(b, 3).locator(".tags"), "risk predictionsingle-cellancestryevolution") is not None)
+          and seen(row(b, 3).locator(".tags"), "single-cellancestryevolutionrisk prediction") is not None)
     for name in ("risk prediction", "single-cell", "ancestry", "evolution"):
         pick.locator("label", has_text=name).click()
     a.keyboard.press("Escape")

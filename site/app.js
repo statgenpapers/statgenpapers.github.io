@@ -36,8 +36,14 @@ const rows = new Map();  // paper id -> <li>
 // Topic tags, from two places, shown together: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}),
 // read with the counts, so no extra read; and data/tags.tsv ("DOI<tab>topic; topic" a line), edited by pull request,
 // one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
-const TOPICS = ["rare coding", "rare noncoding", "fine-mapping", "risk prediction", "molQTL", "single-cell",
-  "genetic architecture", "ancestry", "variant effect predictor", "machine learning", "evolution", "drug", "functional assays"];
+// In groups of related topics: a line each in the "+" list; in this order on a paper.
+const TOPIC_GROUPS = [
+  ["rare coding", "rare noncoding", "variant effect predictor", "functional assays"],
+  ["fine-mapping", "molQTL", "single-cell"],
+  ["genetic architecture", "ancestry", "evolution", "risk prediction"],
+  ["machine learning", "drug"],
+];
+const TOPICS = TOPIC_GROUPS.flat();
 const topics = { names: TOPICS, live: new Map(), file: new Map(), doi: new Map() };  // file: DOI -> topics; doi: paper id -> DOI
 const readerTopicsOf = (id) => topics.live.get(id) ?? [];
 const fileTopicsOf = (id) => topics.file.get(topics.doi.get(id)) ?? [];
@@ -83,23 +89,28 @@ function topicPicker(p, month, anchor) {
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", "Topics");
   const inputs = [];
-  for (const name of topics.names) {
-    const fixed = fileTopicsOf(p.id).includes(name);  // from tags.tsv: changed there, by pull request
-    const label = el("label", ""), input = Object.assign(el("input"), { type: "checkbox", checked: fixed || readerTopicsOf(p.id).includes(name),
-      disabled: fixed, value: name });
-    if (fixed) label.title = "Set in tags.tsv on GitHub";
-    input.addEventListener("change", () => {
-      setTopics(p.id, month, inputs.filter((i) => i.checked && !i.disabled).map((i) => i.value), anchor.closest(".paper"));
-    });
-    inputs.push(input);
-    label.append(input, el("span", "tag", name));
-    box.append(label);
+  for (const group of TOPIC_GROUPS) {
+    const line = el("div", "topic-line");
+    for (const name of group) {
+      const fixed = fileTopicsOf(p.id).includes(name);  // from tags.tsv: changed there, by pull request
+      const label = el("label", "tag choice"), input = Object.assign(el("input"), { type: "checkbox", checked: fixed || readerTopicsOf(p.id).includes(name),
+        disabled: fixed, value: name });
+      label.title = fixed ? "Set in tags.tsv on GitHub" : "";
+      input.addEventListener("change", () => {
+        setTopics(p.id, month, inputs.filter((i) => i.checked && !i.disabled).map((i) => i.value), anchor.closest(".paper"));
+      });
+      inputs.push(input);
+      label.append(input, name);
+      line.append(label);
+    }
+    box.append(line);
   }
-  box.append(el("p", "hint", fileTopicsOf(p.id).length ? "Anyone logged in can change them; greyed ones are set in tags.tsv on GitHub."
-    : "Anyone logged in can change them."));
+  box.append(el("p", "hint", fileTopicsOf(p.id).length ? "Click to add or remove; anyone logged in can. Faded ones are set in tags.tsv on GitHub."
+    : "Click to add or remove; anyone logged in can."));
   anchor.setAttribute("aria-expanded", "true");
   anchor.after(box);
-  if (box.getBoundingClientRect().right > document.documentElement.clientWidth - 8) box.classList.add("to-left");  // near the right edge: opens leftwards
+  const { left, right } = box.getBoundingClientRect(), width = document.documentElement.clientWidth;  // kept on screen, 8px from each edge
+  box.style.left = `${Math.max(8 - left, Math.min(0, width - 8 - right))}px`;
   inputs[0]?.focus();
   const close = (event) => {
     if (event.type === "keydown" ? event.key !== "Escape" : box.contains(event.target) || anchor.contains(event.target)) return;

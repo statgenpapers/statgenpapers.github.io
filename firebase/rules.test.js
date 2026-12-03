@@ -262,11 +262,12 @@ async function tagsOf(p) {
   await env.withSecurityRulesDisabled(async (ctx) => { t = (await getDoc(doc(ctx.firestore(), "months", M))).get("tags")?.[p]; });
   return t;
 }
-test("the rules' topics are the site's TOPICS", () => {
+test("the rules' topics are the site's TOPIC_GROUPS", () => {
   const list = (text, re) => JSON.parse(`[${text.match(re)[1].replace(/'/g, '"')}]`);
-  const site = list(readFileSync(new URL("../site/app.js", import.meta.url), "utf8"), /const TOPICS = \[([^\]]*)\]/);
+  const groups = readFileSync(new URL("../site/app.js", import.meta.url), "utf8").match(/const TOPIC_GROUPS = \[([\s\S]*?)\n\];/)[1];
+  const site = [...groups.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const rules = list(readFileSync(new URL("firestore.rules", import.meta.url), "utf8"), /function topics\(\) \{\s*return \[([^\]]*)\]/);
-  assert(JSON.stringify(site) === JSON.stringify(rules));
+  assert(JSON.stringify(site.sort()) === JSON.stringify(rules.sort()));  // the same topics; the site sets their order
 });
 test("a signed-in browser sets, changes and clears a paper's topics; the counts stay", async () => {
   await assertSucceeds(setTopics("uid-b", P, ["rare coding", "risk prediction"]));

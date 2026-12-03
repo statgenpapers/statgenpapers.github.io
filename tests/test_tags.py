@@ -1,5 +1,4 @@
 """site/data/tags.tsv, edited by pull request: each line a DOI, a tab, and topics from the site's TOPICS."""
-import json
 import re
 from pathlib import Path
 
@@ -8,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def site_topics():
     text = (ROOT / "site" / "app.js").read_text()
-    return json.loads("[" + re.search(r"const TOPICS = \[([^\]]*)\]", text).group(1) + "]")
+    return re.findall(r'"([^"]+)"', re.search(r"const TOPIC_GROUPS = \[(.*?)\n\];", text, re.S).group(1))
 
 
 def test_tags_file():
