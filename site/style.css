@@ -135,7 +135,7 @@ button:disabled { opacity: .4; cursor: default; }
 .sub a:not(.dashed) { text-decoration: underline; }
 .sub a:hover { color: var(--text); }
 .sub .toggle { margin-left: .6em; }
-/* topic tags (prototype): grey pills after the journal and date; a click lists every paper of the topic; "+" picks them */
+/* topic tags: grey labels after the journal and date; a click lists every paper of the topic; "+" picks them */
 .topics { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .3rem; margin-left: .3em; vertical-align: baseline; }
 .tags { display: contents; }
 a.tag, span.tag { display: inline-block; padding: 0 .5em; border-radius: var(--radius); font-size: 11px; line-height: 1.6; white-space: nowrap;

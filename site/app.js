@@ -33,25 +33,16 @@ const state = {
 };
 const rows = new Map();  // paper id -> <li>
 
-// Topic tags. A paper's topics: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}, read with the
-// counts, so no extra read); else, until a reader sets them, the suggestions in data/tags.json ({topic: [paper id, ...]}),
-// one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
+// Topic tags: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}), read with the counts, so no extra
+// read. The topics are the list TOPICS, which firestore.rules repeats.
 const TOPICS = ["rare coding", "fine-mapping", "PRS", "molecular QTL", "single-cell", "TWAS / colocalization", "heritability",
   "genetic correlation", "causal inference", "G×E", "ancestry", "variant effect prediction", "structural variants",
   "family / within-family"];
 const MAX_TOPICS = 3;
-const topics = { names: TOPICS, seed: new Map(), live: new Map() };
-const topicsOf = (id) => topics.live.get(id) ?? topics.seed.get(id) ?? [];
+const topics = { names: TOPICS, live: new Map() };
+const topicsOf = (id) => topics.live.get(id) ?? [];
 function liveTopics(tags) {  // a month document's tags
   for (const [id, list] of Object.entries(tags ?? {})) if (Array.isArray(list)) topics.live.set(id, TOPICS.filter((t) => list.includes(t)));
-}
-let topicsLoaded = null;
-function loadTopics() {
-  topicsLoaded ??= fetch("data/tags.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {}), () => ({})).then((tags) => {
-    for (const name of TOPICS) for (const id of tags[name] ?? []) topics.seed.set(id, [...(topics.seed.get(id) ?? []), name]);
-    for (const [id, list] of topics.seed) topics.seed.set(id, list.slice(0, MAX_TOPICS));
-  });
-  return topicsLoaded;
 }
 function topicLinks(id) {
   return topicsOf(id).map((name) => {
@@ -806,8 +797,7 @@ function setSearchText(text) {
 }
 
 function loadSearch() {
-  search.papers ??= Promise.all([...state.months.map(monthData), loadTopics()]).then((files) => {
-    files.pop();
+  search.papers ??= Promise.all(state.months.map(monthData)).then((files) => {
     search.failed = files.some((f) => f.failed);
     if (search.failed) search.papers = null;  // tried again on the next search
     return files.flatMap((data, i) => items(data).map((p) => ({ p, month: state.months[i],
@@ -1511,8 +1501,7 @@ async function init() {
   const index = fetch("data/index.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { months: [] }), () => ({ months: [] }));
   const named = new URLSearchParams(location.search).get("month") ?? "";
   if (/^20\d\d-(0[1-9]|1[0-2])$/.test(named) && named < new Date().toISOString().slice(0, 7)) monthData(named);
-  connect();  // in parallel with the month index
-  loadTopics().then(() => state.view === "list" && render());  // tags join the rows when they arrive; listening starts once a month is shown
+  connect();  // in parallel with the month index; listening starts once a month is shown
   $("copy").addEventListener("click", link(copyTable));
   $("download").addEventListener("click", link(downloadTable));
   $("add-open").addEventListener("click", link(async () => {
