@@ -35,7 +35,8 @@ const rows = new Map();  // paper id -> <li>
 
 // Topic tags, from two places, shown together: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}),
 // read with the counts, so no extra read; and data/tags.tsv ("DOI<tab>topic; topic" a line), edited by pull request,
-// one static file fetched once, after the list. The topics are the list TOPICS, which firestore.rules repeats.
+// one static file started by index.html with the month's file, so a list first shows with its topics (no row grows
+// a line later). The topics are the list TOPICS, which firestore.rules repeats.
 // In groups of related topics, so related ones sit together in the "+" list and on a paper.
 const TOPIC_GROUPS = [
   ["rare coding", "rare noncoding", "variant effect predictor", "functional assays"],
@@ -54,7 +55,7 @@ const topicsOf = (id) => {
 const knowDoi = (p) => { const doi = (p.doi || urlDoi(p.url || "")).toLowerCase(); if (doi) topics.doi.set(p.id, doi); };
 let topicsLoaded = null;
 function loadTopics() {
-  topicsLoaded ??= fetch("data/tags.tsv", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""), () => "").then((text) => {
+  topicsLoaded ??= (early.tags ?? fetch("data/tags.tsv", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""), () => "")).then((text) => {
     for (const line of text.split("\n")) {
       if (!line.trim() || line.startsWith("#")) continue;
       const [doi, list = ""] = line.split("\t"), names = list.split(";").map((t) => t.trim());
@@ -80,6 +81,12 @@ function topicLinks(id) {
     a.addEventListener("click", link(() => go({ tag: name })));
     return a;
   });
+}
+// A row's topics, changed only when they differ from those shown: an open topic list stays open
+function paintTopics(li, id) {
+  const tags = li.querySelector(".tags"), now = topicsOf(id).join("|");
+  if (tags.dataset.shown !== now) tags.replaceChildren(...topicLinks(id));
+  tags.dataset.shown = now;
 }
 
 // "+": every topic, each a checkbox; a change is saved at once, for everyone (one write to months/{m}). At most 3.
@@ -127,11 +134,7 @@ function topicPicker(p, month, anchor) {
 
 // A paper's topics: shown at once, then written; put back if the write fails
 async function setTopics(id, month, list, row) {
-  const had = topics.live.has(id) ? topics.live.get(id) : undefined, show = () => {
-    const tags = row?.querySelector(".tags");
-    tags?.replaceChildren(...topicLinks(id));
-    if (tags) tags.dataset.shown = topicsOf(id).join("|");
-  };
+  const had = topics.live.has(id) ? topics.live.get(id) : undefined, show = () => row && paintTopics(row, id);
   topics.live.set(id, list);
   show();
   try {
@@ -315,8 +318,7 @@ function createRow(p, month = state.month, vote = () => toggleInterest(p.id, mon
   const a = p.authors || [], cut = a.length === 100;  // a preprint source may cut the list at 100 authors
   q(".meta").textContent = authorLine(a);
   knowDoi(p);
-  q(".tags").replaceChildren(...topicLinks(p.id));
-  q(".tags").dataset.shown = topicsOf(p.id).join("|");
+  paintTopics(li, p.id);
   q(".tag-add").addEventListener("click", (event) => {
     const add = event.currentTarget;
     if (needHandle(() => topicPicker(p, month, add))) return;
@@ -390,9 +392,7 @@ function updateRow(li, p) {
   // not before the counts and the handle's own interest are in: a click would toggle a guess
   q(".up").disabled = !db || state.waiting.has("counts") || state.waiting.has("own");
   li.paper = p;  // the latest copy, for edit and remove
-  const tags = topicsOf(p.id).join("|");  // changed in place: an open topic list stays open
-  if (q(".tags").dataset.shown !== tags) q(".tags").replaceChildren(...topicLinks(p.id));
-  q(".tags").dataset.shown = tags;
+  paintTopics(li, p.id);
   q(".own").hidden = !ownAdded(p);  // one's own added paper, until the run lists it: edit and remove
 }
 
@@ -404,26 +404,26 @@ const ownAdded = (p) => p.added && upcoming() && Boolean(state.keys[p.id]);
 // its new place.
 function render() {
   const list = $("list");
-  if (state.view === "list" && !state.data) return renderBar();  // the list shows as soon as its file is in
-  const before = new Map([...list.children].map((li) => [li, li.getBoundingClientRect().top]));
+  if (state.view !== "list" || !state.data) return renderBar();  // only a month's page shows the list, as soon as its file is in
   const nodes = visible().map((p) => {
     const content = JSON.stringify([p.title, p.url, p.journal, p.date, p.authors, p.abstract]);  // an added paper can be edited
     if (rows.get(p.id)?.content !== content) rows.set(p.id, Object.assign(createRow(p), { content }));
     updateRow(rows.get(p.id), p);
     return rows.get(p.id);
   });
-  const sameRows = nodes.length === list.children.length && [...list.children].every((li) => li.isConnected && nodes.includes(li));
-  const reorder = nodes.some((n, i) => n !== list.children[i]);
+  const shown = list.children, same = nodes.length === shown.length && nodes.every((n, i) => n === shown[i]);
   if (!nodes.length) {
     list.replaceChildren(el("li", "empty", upcoming()
       ? `Nothing added yet. Papers added now join the ${monthName(state.month)} list on ${monthName(nextMonth(state.month))}/10.`
       : state.data?.failed ? "The list did not load; check the connection and reload." : "No list for this month yet."));
-  } else if (!sameRows || reorder) {
+  } else if (!same) {
     if (pressing) {  // the re-sort waits for the release: see holdWhilePressed
       heldRender = true;
       return renderBar();
     }
     const focused = document.activeElement;
+    // where each row is, for the motion below: measured only when rows are about to move
+    const before = new Map(reduceMotion ? [] : [...shown].map((li) => [li, li.getBoundingClientRect().top]));
     list.replaceChildren(...nodes);
     if (focused && list.contains(focused)) {
       focused.focus({ preventScroll: true });
@@ -518,7 +518,8 @@ async function loadMonth(month) {
   history.replaceState(null, "", `?month=${month}`);  // the latest month too: the address always names the month shown
   closeForm();  // the form shows only on the next month's page
   listen();
-  const data = upcoming() ? { papers: [], added: {}, upcoming: true } : await monthData(month);  // next month has no file yet
+  // next month has no file yet; the topics of tags.tsv are in before the rows show
+  const [data] = await Promise.all([upcoming() ? { papers: [], added: {}, upcoming: true } : monthData(month), loadTopics()]);
   if (state.month !== month) return;  // the reader moved on while this was loading
   state.data = data;
   $("journals").replaceChildren(...[...new Set(items().map((p) => p.journal))].sort().map((j) => Object.assign(el("option"), { value: j })));
@@ -748,13 +749,15 @@ function setHandle(handle) {
   ownChanged();
 }
 
-// Another handle, or none: the month shown waits for that handle's interest
+// Another handle, or none: the month shown waits for that handle's interest, and a page of results shows that
+// handle's (after a logout, nobody's)
 function ownChanged() {
   Object.assign(search, { mine: null, mineNow: null, mineOf: "" });
   state.own = new Set();
   state.keys = {};
   listenOwn();
   render();
+  refreshResults();
 }
 
 // After a logout, this browser keeps no trace of the handle: not in the login field, not in the saved copies.
@@ -853,12 +856,14 @@ function setSearchText(text) {
   fitSearch();
 }
 
-// A paper as search and topic pages use it: its month, and its text folded once
+// A paper as search and topic pages use it: its month, and its text, folded once, when a search first reads it (topic
+// and interested pages never do): head, the title and authors; rest, everything else search looks in
 function searchEntry(p, month) {
   knowDoi(p);
-  return { p, month, head: fold(`${p.title} ${(p.authors || []).join(" ")}`),
-    rest: fold(`${p.journal} ${p.venue_name || ""} ${p.short_name || ""} ${p.doi || urlDoi(p.url || "")} ${p.abstract || ""}`) };
+  return { p, month };
 }
+const headOf = (x) => (x.head ??= fold(`${x.p.title} ${(x.p.authors || []).join(" ")}`));
+const restOf = (x) => (x.rest ??= fold(`${x.p.journal} ${x.p.venue_name || ""} ${x.p.short_name || ""} ${x.p.doi || urlDoi(x.p.url || "")} ${x.p.abstract || ""}`));
 
 // The papers of every listed month, from their files: read once
 function listedPapers() {
@@ -995,7 +1000,7 @@ function highlight(text, words) {
 // A line of the abstract around the first word of the query that is not in the title or authors, or "". The abstract is
 // tidied and folded once, when first needed.
 function excerpt(paper, words) {
-  const word = words.find((w) => !paper.head.includes(w));
+  const word = words.find((w) => !headOf(paper).includes(w));
   if (!word) return "";
   paper.abstract ??= tidyAbstract(paper.p.abstract || "");
   paper.abstractFolded ??= fold(paper.abstract);
@@ -1065,11 +1070,33 @@ async function voteInResult(id, month, li) {
 
 // Results by month, newest first, then by Score
 const newestFirst = (a, b) => b.month.localeCompare(a.month) || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0);
-const resultList = (entries, words = []) => {
-  const list = el("ol", "list");
-  list.append(...entries.map((x) => resultRow(x, words)));
-  return list;
-};
+
+// A search, topic or interested page: what stands above its list, the list, what stands below. A page shown again (its
+// counts or the reader's interest arriving, a login, another topic) keeps the rows it has: a row is built only for a
+// paper not shown or other words to mark, a kept one gets its count, interest and topics, and a list of the same rows
+// in the same order stays where it is, so open details stay open and nothing moves under a reader scrolling.
+let resultRows = new Map();  // "month/id" -> the row shown
+function showResults(above, entries, words = [], below = () => []) {
+  const page = $("page"), old = page.querySelector(":scope > ol.list"), kept = resultRows, marked = words.join(" ");
+  resultRows = new Map();
+  const rows = entries.map((x) => {
+    const key = `${x.month}/${x.p.id}`, had = kept.get(key);
+    const li = had?.entry === x && had.marked === marked ? had : Object.assign(resultRow(x, words), { entry: x, marked });
+    paintVote(li, x.p.id, x.month);
+    paintTopics(li, x.p.id);
+    resultRows.set(key, li);
+    return li;
+  });
+  if (old && rows.length === old.children.length && rows.every((li, i) => li === old.children[i])) {
+    for (const node of [...page.childNodes]) if (node !== old) node.remove();
+    old.before(...above);
+    old.after(...below(old));
+  } else {
+    const list = el("ol", "list");
+    list.append(...rows);
+    page.replaceChildren(...above, list, ...below(list));
+  }
+}
 
 // The search, topic or interested page shown, again: after a login, with the handle's interest
 function refreshResults() {
@@ -1082,24 +1109,22 @@ async function showSearch(query) {
   if (state.view !== "search") showPage("search", el("p", "page-head search-head", "Searching…"));
   const words = queryWords(query), [papers] = await Promise.all([loadSearch(), loadMine().catch(noMine)]);
   if (state.view !== "search" || $("search").value !== query) return;  // the reader typed on, or left
-  const matches = papers.filter((x) => { const t = fold(topicsOf(x.p.id).join(" ")); return words.every((w) => x.head.includes(w) || x.rest.includes(w) || t.includes(w)); })
-    .map((x) => [words.every((w) => find(x.head, w).start), x])  // [first?, paper]
+  const matches = papers.filter((x) => { const t = fold(topicsOf(x.p.id).join(" ")); return words.every((w) => headOf(x).includes(w) || restOf(x).includes(w) || t.includes(w)); })
+    .map((x) => [words.every((w) => find(headOf(x), w).start), x])  // [first?, paper]
     .sort(([af, a], [bf, b]) => bf - af || (b.p.p_pick ?? 0) - (a.p.p_pick ?? 0) || b.month.localeCompare(a.month))
     .map(([, x]) => x);
   const n = matches.length, head = el("p", "page-head search-head", n
     ? `${papersText(n)} matching “${query.trim()}”` : `No papers matching “${query.trim()}”`);
-  const content = [head];
-  if (search.failed) content.push(el("p", "search-head hint error", "Some months did not load; try again later."));
-  if (!n) content.push(el("p", "search-head hint", "Search looks in the titles, authors, journals, DOIs and abstracts of every month's list and of the papers added since."));
-  const list = resultList(search.all ? matches : matches.slice(0, SEARCH_ROWS), words);
-  content.push(list);
-  if (n > list.children.length) {
+  const above = [head];
+  if (search.failed) above.push(el("p", "search-head hint error", "Some months did not load; try again later."));
+  if (!n) above.push(el("p", "search-head hint", "Search looks in the titles, authors, journals, DOIs and abstracts of every month's list and of the papers added since."));
+  showResults(above, search.all ? matches : matches.slice(0, SEARCH_ROWS), words, (list) => {
+    if (n <= list.children.length) return [];
     const all = Object.assign(el("a", "dashed", `show all ${n}`), { href: "#" }), more = el("p", "search-head");
     all.addEventListener("click", link(() => { search.all = true; showSearch(query); }));
     more.append(all);
-    content.push(more);
-  }
-  $("page").replaceChildren(...content);
+    return [more];
+  });
 }
 
 // Every paper of a topic, newest month first, then by Score; the other topics above, to switch. The month in progress
@@ -1108,18 +1133,24 @@ async function showTopic(name) {
   if (state.view !== "topic") showPage("topic", el("p", "page-head search-head", "Loading…"));
   const [papers] = await Promise.all([loadSearch(), loadMine().catch(noMine)]);
   if (state.view !== "topic" || new URLSearchParams(location.search).get("tag") !== name) return;
-  const matches = papers.filter((x) => topicsOf(x.p.id).includes(name)).sort(newestFirst);
+  const sizes = new Map(topics.names.map((t) => [t, 0])), matches = [];  // one pass: every topic's size, and this topic's papers
+  for (const x of papers) {
+    for (const t of topicsOf(x.p.id)) {
+      sizes.set(t, sizes.get(t) + 1);
+      if (t === name) matches.push(x);
+    }
+  }
+  matches.sort(newestFirst);
   const n = matches.length, head = el("p", "page-head search-head", `${papersText(n)} on `);
   head.append(el("b", "", name));
   const all = el("p", "search-head topic-bar");
-  const sizes = new Map(topics.names.map((t) => [t, papers.filter((x) => topicsOf(x.p.id).includes(t)).length]));
   for (const t of topics.names) {
     const a = Object.assign(el("a", `tag${t === name ? " current" : ""}`, `${t} ${sizes.get(t)}`), { href: `?${new URLSearchParams({ tag: t })}` });
     if (t === name) a.setAttribute("aria-current", "page");
     a.addEventListener("click", link(() => go({ tag: t })));
     all.append(a);
   }
-  $("page").replaceChildren(head, all, resultList(matches));
+  showResults([head, all], matches);
 }
 
 // ---------------------------------------------------------------- pages of the logged-in handle
@@ -1265,8 +1296,8 @@ async function showInterested() {
   }
   if (state.view !== "interested" || state.handle !== handle) return;
   const n = matches.length;
-  $("page").replaceChildren(el("p", "page-head search-head", n ? `${papersText(n)} you are interested in:`
-    : "Nothing yet: click the triangle beside a paper."), resultList(matches));
+  showResults([el("p", "page-head search-head", n ? `${papersText(n)} you are interested in:`
+    : "Nothing yet: click the triangle beside a paper.")], matches);
 }
 
 // ---------------------------------------------------------------- add a paper
@@ -1587,7 +1618,6 @@ async function init() {
   // The month index and the file of the month to show were started by index.html, before this file loaded
   const index = (early.index ?? fetch("data/index.json", { cache: "no-cache" }).then((r) => r.json())).catch(() => ({ months: [] }));
   connect();  // in parallel with the month index; listening starts once a month is shown
-  loadTopics().then(() => state.view === "list" && render());  // the tags of tags.tsv join the rows when they arrive
   $("copy").addEventListener("click", link(copyTable));
   $("download").addEventListener("click", link(downloadTable));
   $("add-open").addEventListener("click", link(async () => {

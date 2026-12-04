@@ -106,7 +106,8 @@ button:disabled { opacity: .4; cursor: default; }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* the list */
-#listview:has(#list:empty) { min-height: 100vh; }  /* the footer stays put while the list loads; a short list then pulls it up */
+/* the footer stays put while a list or a page of results loads ("Loading…" alone); a short one then pulls it up */
+#listview:has(#list:empty), #page:has(> .page-head:only-child) { min-height: 100vh; }
 .pick-head { display: flex; justify-content: space-between; margin: .9rem 0 0; }
 .pick-head, .page-head { color: var(--muted); font-size: var(--fs-title); }
 .title-head { display: flex; align-items: center; gap: .45rem; padding-left: 2.1rem; }  /* the interest column (1.8rem) plus the gap (.3rem) */
