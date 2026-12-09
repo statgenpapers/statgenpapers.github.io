@@ -1591,9 +1591,11 @@ function openPanel(name) {
 // or preprint server's link (version and tracking parameters dropped); a link that shows no DOI stays as it is.
 const tableUrl = (p) => { const doi = (p.doi || urlDoi(p.url || "")).toLowerCase(); return doi ? `https://doi.org/${doi}` : p.url; };
 
-// The list as shown, as the four-column table: tab-separated, pastes into a spreadsheet.
+// The list as shown, as the four-column table: tab-separated, pastes into a spreadsheet. Rows go by journal (A to Z,
+// preprints under "Preprint"), then by date, oldest first; a date given only to the month or year comes first in it.
+const byJournalDate = (a, b) => a.journal.localeCompare(b.journal) || (a.date || "").localeCompare(b.date || "") || a.title.localeCompare(b.title);
 function tableText(shown) {
-  return [TABLE_HEADER, ...shown.map((p) => [p.journal, p.short_name, p.title, tableUrl(p)])]
+  return [TABLE_HEADER, ...[...shown].sort(byJournalDate).map((p) => [p.journal, p.short_name, p.title, tableUrl(p)])]
     .map((row) => row.map((cell) => String(cell).replace(/\s+/g, " ")).join("\t")).join("\n");
 }
 
