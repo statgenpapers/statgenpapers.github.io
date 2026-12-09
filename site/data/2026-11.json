@@ -1,15 +1,12 @@
 {
  "added": {
-  "0p0GBNZ6m9HeNNQlFHVw": 0.004,
   "1HSyEpup2XvvoQoWwTNk": 0.813,
   "3ijH6LMA83PbiNpD1Lw7": 0.171,
   "6Ttgb11NHHWL4xMuRxRI": 0.56,
   "6eUPvgYtZd9BTYE7euw7": 0.745,
   "AvTHPvfJfKzNVvvjTt2A": 0.266,
-  "C44OAJaPG9qCsYQ7ieBf": 0.009,
   "CJcXn6DPdFDkKmytylgW": 0.16,
   "CLZEhi7OPWwwhtJsTUMN": 0.475,
-  "HYwXiVq7Nxu3A4tUKq9M": 0.009,
   "Ll1t4E6t4WroB9u8iZTT": 0.043,
   "NxpLvX79erXIZ00saoki": 0.109,
   "Prp3NeMUrarVw6bqTp6U": 0.136,
@@ -29,19 +26,6 @@
   "uHtzos7uFfKS9L1MksTI": 0.535
  },
  "added_papers": {
-  "0p0GBNZ6m9HeNNQlFHVw": {
-   "abstract": "Advances in protein structure prediction have enabled all-atom protein-ligand co-folding models that predict bound conformations directly from sequence and small-molecule structure. However, these models often fail to generalize to novel binding sites or alternative protein conformational states, limiting their utility for chemical biology and drug discovery. Here we show this limitation reflects training data bias rather than architectural constraints and can be overcome through targeted finetuning. Using ten previously unseen X-ray structures of Werner (WRN) helicase from a drug discovery program, we finetune Boltz-1 to learn both an allosteric binding site and a large conformational change locking the enzyme in an inactive state, while preserving accuracy on the ATP-bound state. The finetuned model generalizes to different chemical series and transfers the conformational logic across RecQ-family helicases in a binding-site sequence-dependent manner. This approach provides a blueprint for adapting foundation models as new structural and mechanistic data emerge, enabling co-folding networks to capture ligand-induced conformational switches and binding poses absent from their training data but central to biological regulation and therapeutic intervention.",
-   "authors": [
-    "Rohan Gorantla",
-    "Christian Schleberger",
-    "Fabian Sesterhenn"
-   ],
-   "date": "2026-09-27",
-   "journal": "Preprint",
-   "short_name": "Preprint_Gorantla_2026_TargetedFinetuningEnablesCo",
-   "title": "Targeted finetuning enables co-folding models to learn ligand-induced protein conformational states",
-   "url": "https://www.biorxiv.org/content/10.64898/2026.09.21.752570v1"
-  },
   "1HSyEpup2XvvoQoWwTNk": {
    "abstract": "Human populations differ in disease prevalence and phenotypes, but the extent to which differences are caused by genetic factors is unknown for most complex traits. Comparing phenotypic means across populations is confounded by environmental differences and using polygenic predictors can lead to biased inference. Family-based analyses of people of genetically admixed ancestry enable estimation of ancestry effects unconfounded by ancestry–environment correlations. Here we leverage genetic data from admixed adults in the Mexico City Prospective Study to estimate within-family ancestry effects. We assessed genetic ancestry and 15 complex traits in 52,583 unrelated people and 39,714 relatives from 17,627 families. At the population level, relative to European ancestry, the effect of Indigenous American ancestry was −1.98 s.d. (P < 2 × 10⁻¹⁶) for height and a natural log odds ratio of 1.73 (95% confidence interval, 1.54–1.92) for type 2 diabetes. Within families, the effect of Indigenous American ancestry was −1.51 s.d. (P = 10⁻⁸) for height and natural log odds ratio of 5.13 (95% confidence interval, 2.48–7.78) for type 2 diabetes. These effects are supported by between-ancestry differences in trait-increasing allele counts and evidence of selection at trait-associated loci. We found no within-family ancestry effect on educational attainment or other traits despite significant associations at the population level, implying environmental causes or confounding. Overall, this study provides an experimental design to study between-ancestry genetic effects and identifies significant ancestry differences for height, type 2 diabetes and metabolic traits in a genetically diverse population from Mexico City.",
    "authors": [
@@ -166,29 +150,6 @@
    "title": "Mapping transcriptional responses to cellular perturbations with RNA fingerprinting",
    "url": "https://doi.org/10.1016/j.cell.2026.09.017"
   },
-  "C44OAJaPG9qCsYQ7ieBf": {
-   "abstract": "Summary Bulk transcriptome and proteome correlate only modestly, but this has not been investigated in the same cell or across cell-state changes. Here we introduce a scalable technology that quantifies thousands of proteins and transcripts in the same cell, separating RNA from protein by tip-based C18 capture and pairing full-length RNA sequencing with latest-generation mass spectrometry. In HeLa cells, transcript and protein abundances agree on the broad ranking within a cell (r = 0.45), but do not co-vary across the population (r = 0.038). In pluripotency transitions, only a third of matched transcripts and proteins change synchronously, yet the transcription factors defining each state stay tightly co-regulated. Transcript variance is several-fold larger than protein variance, reflecting transcriptional bursting and mRNA sampling noise. The proteome is thus the stable, low-noise definition of cell state, while the transcriptome marks cellular transitions; consequently, the proteome defines cell-state from far fewer cells. Highlights Multimodal workflow yields deep proteome and transcriptome from the same cells Transcript and protein rank similarly within a cell but are uncoupled across cells Only a third of RNA-protein pairs change together, yet state-defining TFs stay coupled Protein varies several-fold less than mRNA, defining state from far fewer cells.",
-   "authors": [
-    "Marvin Thielert",
-    "Enes Ugur",
-    "Maximilian Zwiebel",
-    "Marc Oeller",
-    "Constantin Diekmann",
-    "Nils Eikmeier",
-    "Simon Suppinger",
-    "Lucas Diedrich",
-    "Sophia Steigerwald",
-    "Ankit Sinha",
-    "Prisca Liberali",
-    "Christoph Ziegenhain",
-    "Matthias Mann"
-   ],
-   "date": "2026-08-26",
-   "journal": "Preprint",
-   "short_name": "Preprint_Thielert_2026_SameCellProteomeDefines",
-   "title": "In the same cell, the proteome defines cellular state and the transcriptome marks transitions",
-   "url": "https://www.biorxiv.org/content/10.64898/2026.08.25.746940v1"
-  },
   "CJcXn6DPdFDkKmytylgW": {
    "abstract": "Current large-scale phenome-wide association studies do not distinguish between genetic variants with distinct functional consequences, despite evidence that gain-of-function (GoF) and loss-of-function (LoF) variants can produce different phenotypes. Consequently, the phenotypic consequences of variants stratified by predicted GoF and LoF effects have not been systematically characterized at scale. Here, we systematically analyzed rare predicted GoF and LoF variants in 18,214 genes across 1,244 binary and 202 quantitative traits using whole-exome sequencing and electronic health records from the Mount Sinai Million Health Discoveries Program, a phenotypically rich hospital-based biobank comprised of 50,067 participants, primarily representing African, Admixed American and European ancestries. We identified numerous established and previously unreported ancestry-specific and shared gene- and variant-level associations, many of which were supported by complementary evidence from both diagnostic phenotypes and clinical measurements. Proteomic evaluation of the previously unreported association between VNN1 LoF variants and body mass index in the Multi-Ethnic Study of Atherosclerosis revealed reduced circulating vanin-1 levels with LoF variants, which in turn were associated with body composition and additional cardiometabolic phenotypes. Functional stratification of predicted GoF and LoF variants revealed gene-trait associations that were attenuated when these variants were combined, demonstrating that traditional aggregation of variants with different functional effects can obscure association signals. These findings underscore the importance of incorporating predicted functional consequences into association analyses and establish a comprehensive resource linking exome-wide predicted GoF and LoF variants to the human phenome across ancestry-specific and multi-ancestry analyses.",
    "authors": [
@@ -282,24 +243,6 @@
    "short_name": "Nature_Amrute_2026_SingleCellVariantEnhancer",
    "title": "Single-cell variant-to-enhancer-to-gene map for coronary artery disease",
    "url": "https://www.nature.com/articles/s41586-026-11275-z"
-  },
-  "HYwXiVq7Nxu3A4tUKq9M": {
-   "abstract": "Transcription factors (TFs) recognize DNA through structured DNA-binding domains (DBDs), but the contributions of their flanking intrinsically disordered regions (IDRs) to DNA binding remain poorly understood. Here, we dissected how IDRs impact DNA binding in vitro by investigating three paralogous Saccharomyces cerevisiae TFs with highly similar DNA-binding domains but divergent IDRs (Msn2, Msn4, and Com2). Using high-throughput microfluidic binding assays, we quantified >17,000,000 TF–DNA relative binding energies between Msn2, Msn4, and Com2 variant constructs and DNA libraries comprised of systematic substitutions or genomic sequences. These measurements reveal that IDRs do not alter core ‘motif’ specificities but alter DNA binding affinities via two distinct mechanisms. First, the Msn2 and Msn4 IDRs autoinhibit their cognate DBDs, imposing a uniform free-energy penalty that depends on the combination of DNA-binding domain and IDR. Second, di-arginine pairs within the Msn2 IDR selectively bind low-complexity, homopolymeric DNA with very weak affinities only detectable under avid binding conditions. Neural-network models trained on in vivo Msn2 binding data (ChEC-seq) reveal similar preferences for clustered homopolymeric sequences, suggesting this weak binding impacts genomic localization in cells via intermolecular avidity. These results establish that IDRs influence TF–DNA binding through diverse mechanisms operating both independently of and in concert with DBD motif recognition.",
-   "authors": [
-    "Michael G. B. Hayes",
-    "Ziwei Chen",
-    "Albert A. Lee",
-    "Stephen Plassmeyer",
-    "Scott Longwell",
-    "Alex S. Holehouse",
-    "Anshul Kundaje",
-    "Polly M. Fordyce"
-   ],
-   "date": "2026-11-23",
-   "journal": "Preprint",
-   "short_name": "Preprint_Hayes_2026_IntrinsicallyDisorderedRegionsWithin",
-   "title": "Intrinsically disordered regions within transcription factors impact DNA binding through both autoinhibition and independent DNA binding",
-   "url": "https://www.biorxiv.org/content/10.64898/2026.11.20.768217v1"
   },
   "Ll1t4E6t4WroB9u8iZTT": {
    "abstract": "Although rare coding variants have been robustly associated with autism spectrum disorder (ASD), the contribution of rare noncoding variation remains unclear. Here, we mapped 80,326 active enhancer elements across brain tissues and cell types using nascent transcriptome profiling by PRO-cap, providing a higher-resolution and more functionally precise readout of active enhancers than conventional epigenomic annotations. By analyzing whole-genome sequencing data from 5,882 ASD families, we found that rare damaging variants in brain-active enhancers constitute a distinct class of noncoding variation associated with ASD risk. We then extended the TADA Bayesian framework to jointly model this noncoding variant class alongside established coding variant classes, identifying 66 additional ASD-associated genes. Leveraging the context-dependent nature of enhancer activity, we further resolved noncoding association signals across individual brain cell types. Finally, we integrated gene-level association signals using NetFlow3D, a 3D structurally-informed protein-protein interaction network propagation framework, identifying 13 significantly interconnected modules. These modules capture ASD-relevant processes spanning neuronal and synaptic function, neurodevelopment, and transcriptional regulation.",
