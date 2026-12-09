@@ -44,9 +44,9 @@ REST = ("http://127.0.0.1:8085/v1/projects/demo-statgenpapers" if EMULATOR  # Fi
 PAPERS = [{"id": f"sitecheck-{i}", "doi": f"10.0000/sitecheck-{i}", "url": f"https://example.org/paper-{i}",
            "title": f"Test paper {i}", "authors": [f"Author {k}" for k in range(1, 2 * i)], "date": f"2020-01-0{i}",
            "venue": "Preprint" if i == 2 else "NG", "venue_name": "bioRxiv · genetics" if i == 2 else "Nature Genetics",
-           "journal": "bioRxiv" if i == 2 else "Nat Genet",
+           "journal": "bioRxiv" if i == 2 else "NG",
            "type": "preprint" if i == 2 else "published", "abstract": f"Abstract Body of abstract {i}.",
-           "short_name": f"NatGenet_Tester_2020_TestPaper{i}", "score": 5.0 - i, "p_pick": round(0.9 - 0.1 * i, 2)} for i in range(1, 5)]
+           "short_name": f"NG_Tester_2020_TestPaper{i}", "score": 5.0 - i, "p_pick": round(0.9 - 0.1 * i, 2)} for i in range(1, 5)]
 ADD_URL = "https://doi.org/10.1038/s41586-020-2308-7"  # a real DOI, for the Crossref lookup (gnomAD, Karczewski 2020)
 failed = False
 
@@ -163,14 +163,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     row(b, 4).locator(".up").click()
     check("interest adds up, and ties are ordered by score", seen(count(a, 3), "2") is not None and seen(count(a, 4), "1") is not None and settles(a, "3412"))
     check("(journal, date) shows next to the titles",
-          a.locator("li.paper .source").all_inner_texts() == ["(Nat Genet, 2020/01/03)", "(Nat Genet, 2020/01/04)", "(Nat Genet, 2020/01/01)", "(bioRxiv, 2020/01/02)"])
+          a.locator("li.paper .source").all_inner_texts() == ["(NG, 2020/01/03)", "(NG, 2020/01/04)", "(NG, 2020/01/01)", "(bioRxiv, 2020/01/02)"])
     check("authors show as first two … last two",
           row(a, 4).locator(".meta").inner_text() == "Author 1, Author 2, …, Author 6, Author 7"
           and row(a, 2).locator(".meta").inner_text() == "Author 1, Author 2, Author 3")
     a.click("#copy")
     rows = [line.split("\t") for line in a.evaluate("navigator.clipboard.readText()").split("\n")]
     check("copy table gives Journal, Short Name, Title, URL in the order shown",
-          rows[0] == ["Journal", "Short Name", "Title", "URL"] and rows[1] == ["Nat Genet", "NatGenet_Tester_2020_TestPaper3", "Test paper 3", "https://example.org/paper-3"]
+          rows[0] == ["Journal", "Short Name", "Title", "URL"] and rows[1] == ["NG", "NG_Tester_2020_TestPaper3", "Test paper 3", "https://example.org/paper-3"]
           and rows[4][0] == "bioRxiv" and len(rows) == 5)
 
     a.fill("#search", "biorxiv")  # the journal of one paper

@@ -17,7 +17,7 @@ from . import ROOT
 from .dedupe import dedupe
 from .fetch import fetch_pool, full_authors, url_doi
 from .firestore import FIELDS, read_submissions
-from .output import paper_id, short_name
+from .output import name_label, paper_id, short_name
 from .score import embed, linear, load_model, probability
 from .train import POOLS, backfill, fit, index, month_at, save_pool
 
@@ -29,9 +29,24 @@ def write_json(path, obj):
     path.write_text(json.dumps(obj, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
 
 
-def added_papers(submissions):
-    """{submission id: paper} of a month's added papers, as the site shows them once the month is listed."""
-    return {sid: {k: s[k] for k in FIELDS if s.get(k)} for sid, s in submissions.items()}
+def added_papers(submissions, cfg=None):
+    """{submission id: paper} of a month's added papers, as the site shows them once the month is listed. A journal
+    typed under an older label (sources.toml `aliases`) shows, and starts its short name, as the current one."""
+    old = {}
+    for j in (cfg or {}).get("journals", []):
+        for a in j.get("aliases", []):
+            old[a] = old[re.sub(r"[\W_]", "", a)] = j["abbr"]
+
+    def shown(s):
+        p = {k: s[k] for k in FIELDS if s.get(k)}
+        if p.get("journal") in old:
+            p["journal"] = old[p["journal"]]
+        head, sep, rest = p.get("short_name", "").partition("_")
+        label = old.get(head) or (name_label("Preprint", p.get("url", "")) if head == "Preprint" else head)
+        if sep and label != head:
+            p["short_name"] = f"{label}_{rest}"
+        return p
+    return {sid: shown(s) for sid, s in submissions.items()}
 
 
 # A preprint is a preprint, by the journal typed or by its link: as PREPRINT in site/app.js
@@ -43,7 +58,8 @@ def added_venue(cfg, s):
     """An added paper's venue key: Preprint, or the journal typed, by its abbreviation or full name; "" if unknown."""
     if PREPRINT.search(s["journal"]) or PREPRINT.search(s["url"]):
         return "Preprint"
-    return {name.lower(): j["key"] for j in cfg["journals"] for name in (j["abbr"], j["name"])}.get(s["journal"].strip().lower(), "")
+    names = {name.lower(): j["key"] for j in cfg["journals"] for name in (j["abbr"], j["name"], *j.get("aliases", []))}
+    return names.get(s["journal"].strip().lower(), "")
 
 
 def score_added(weights, model, cfg, submissions):
@@ -141,10 +157,10 @@ def build(month):
         # by the model of their own month, which has not learned from them (this month's model has)
         own = (fit(m, names, positives, base=weights, scale=weights.get("venue_scale", 1.0)) or weights) if unscored else weights
         new = score_added(own, model, cfg, unscored)
-        write_json(DATA / f"{m}.json", data | {"added": data.get("added", {}) | new, "added_papers": added_papers(added[m])})
+        write_json(DATA / f"{m}.json", data | {"added": data.get("added", {}) | new, "added_papers": added_papers(added[m], cfg)})
     write_json(DATA / f"{month}.json", {"month": month, "generated": date.today().isoformat(), "pool": len(papers),
                                          "papers": out, "added": score_added(weights, model, cfg, added.get(month, {})),
-                                         "added_papers": added_papers(added.get(month, {}))})
+                                         "added_papers": added_papers(added.get(month, {}), cfg)})
     write_json(DATA / "index.json", {"months": sorted(listed.keys() | {month})})
     print(f"\n{month} shortlist: {len(out)} papers" + (f", scores {out[-1]['score']} to {out[0]['score']}" if out else ""), flush=True)
     for p in out:

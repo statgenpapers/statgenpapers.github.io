@@ -174,8 +174,8 @@
     "Jeffrey S. Damrauer"
    ],
    "date": "2026-08-08",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Prokunina-Olsson_2026_GWASBladderCancer",
+   "journal": "NC",
+   "short_name": "NC_Prokunina-Olsson_2026_GWASBladderCancer",
    "title": "Multi-population GWAS meta-analysis identifies bladder cancer susceptibility loci and highlights genetic regulation of smoking-related risk",
    "url": "https://www.nature.com/articles/s41467-026-76157-4"
   },
@@ -249,8 +249,8 @@
     "Jan. M. Friedman"
    ],
    "date": "2026-08-06",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Rajan-Babu_2026_DiseaseTandemRepeatsAncestry",
+   "journal": "NC",
+   "short_name": "NC_Rajan-Babu_2026_DiseaseTandemRepeatsAncestry",
    "title": "Population-scale disease-associated tandem repeat analysis reveals locus and ancestry-specific insights",
    "url": "https://www.nature.com/articles/s41467-026-75404-y"
   },
@@ -264,8 +264,8 @@
     "Duncan S. Palmer"
    ],
    "date": "2026-08-29",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Lassen_2026_RareVariantNonAdditivity",
+   "journal": "NC",
+   "short_name": "NC_Lassen_2026_RareVariantNonAdditivity",
    "title": "Deviations from genetic additivity driven by rare variants at biobank scale",
    "url": "https://www.nature.com/articles/s41467-026-76151-w"
   },
@@ -319,8 +319,8 @@
     "Furen Zhang"
    ],
    "date": "2026-08-15",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Sun_2026_SkinProteomicsPQTLDisease",
+   "journal": "NC",
+   "short_name": "NC_Sun_2026_SkinProteomicsPQTLDisease",
    "title": "Genome-wide pQTL mapping in human skin identifies specific genetic regulators and mechanistic links to skin disorders",
    "url": "https://www.nature.com/articles/s41467-026-76575-4"
   },
@@ -356,8 +356,8 @@
     "Hong-Hee Won"
    ],
    "date": "2026-08-27",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Jo_2026_GWASSingleCellPsoriasis",
+   "journal": "NC",
+   "short_name": "NC_Jo_2026_GWASSingleCellPsoriasis",
    "title": "Integration of GWAS and single-cell analysis for psoriasis identifies disease-associated cell subtypes and therapeutic targets",
    "url": "https://www.nature.com/articles/s41467-026-77309-2"
   },
@@ -510,8 +510,8 @@
     "Kai Wang"
    ],
    "date": "2026-08-20",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Wang_2026_PubMindGeneticVariantsLLM",
+   "journal": "NC",
+   "short_name": "NC_Wang_2026_PubMindGeneticVariantsLLM",
    "title": "PubMind: literature-based genetic variant extraction and functional annotation using large language models",
    "url": "https://www.nature.com/articles/s41467-026-76834-4"
   },
@@ -526,8 +526,8 @@
     "Matthew R. Robinson"
    ],
    "date": "2026-08-25",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Machnik_2026_CausalInferenceGenomics",
+   "journal": "NC",
+   "short_name": "NC_Machnik_2026_CausalInferenceGenomics",
    "title": "Causal inference for multiple risk factors and diseases from genomics data",
    "url": "https://www.nature.com/articles/s41467-026-76877-7"
   },
@@ -625,8 +625,8 @@
     "Sébastien Jacquemont"
    ],
    "date": "2026-08-14",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Kazem_2026_RareVariantPleiotropyGeneDosage",
+   "journal": "NC",
+   "short_name": "NC_Kazem_2026_RareVariantPleiotropyGeneDosage",
    "title": "Determinants of functional burden pleiotropy and gene dosage responses across human traits",
    "url": "https://www.nature.com/articles/s41467-026-76676-0"
   },
@@ -669,8 +669,8 @@
     "Ruowang Li"
    ],
    "date": "2026-08-29",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Hu_2026_AdaptiveBoostingPolygenicScores",
+   "journal": "NC",
+   "short_name": "NC_Hu_2026_AdaptiveBoostingPolygenicScores",
    "title": "A pre-train and fine-tune framework for adaptive boosting of pre-trained polygenic risk scores",
    "url": "https://www.nature.com/articles/s41467-026-77128-5"
   },
@@ -727,7 +727,7 @@
     "Alkes L. Price"
    ],
    "date": "2022-09-23",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "short_name": "NG_Peyrot_2026_DifferentialDiagnosisPRS",
    "title": "Distinguishing different psychiatric disorders using DDx-PRS",
    "url": "https://www.nature.com/articles/s41588-026-02684-x"
@@ -766,7 +766,7 @@
     "Raheleh Rahbari"
    ],
    "date": "2026-07-13",
-   "journal": "Am J Hum Genet",
+   "journal": "AJHG",
    "short_name": "AJHG_Garcia-Salinas_2026_ParentalPostzygoticMutations",
    "title": "Landscape of parental postzygotic mutations across >11,000 rare disease trios",
    "url": "https://doi.org/10.1016/j.ajhg.2026.06.015"
@@ -783,8 +783,8 @@
     "Hongyu Zhao"
    ],
    "date": "2026-08-15",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Zhang_2026_EstimatingGeneticCorrelationJointly",
+   "journal": "NC",
+   "short_name": "NC_Zhang_2026_EstimatingGeneticCorrelationJointly",
    "title": "Estimating genetic correlation jointly using individual-level and summary-level GWAS data",
    "url": "https://doi.org/10.1038/s41467-026-76693-z"
   },
@@ -840,8 +840,8 @@
     "Tayfun Özçelik"
    ],
    "date": "2026-08-26",
-   "journal": "Nat Genet",
-   "short_name": "NatGenet_Kayaalp_2026_PredictionHumanMissenseVariant",
+   "journal": "NG",
+   "short_name": "NG_Kayaalp_2026_PredictionHumanMissenseVariant",
    "title": "Prediction of human missense variant effects from functional evidence",
    "url": "https://doi.org/10.1038/s41588-026-02727-3"
   },
@@ -860,8 +860,8 @@
     "Steven Gazal"
    ],
    "date": "2026-08-14",
-   "journal": "Cell Genom",
-   "short_name": "CellGenom_Kim_2026_IdentifyingIndependentCausalCell",
+   "journal": "CG",
+   "short_name": "CG_Kim_2026_IdentifyingIndependentCausalCell",
    "title": "Identifying independent causal cell types for human diseases and risk variants",
    "url": "https://doi.org/10.1016/j.xgen.2026.101325"
   },
@@ -875,8 +875,8 @@
     "Seunggeun Lee"
    ],
    "date": "2026-08-17",
-   "journal": "Nat Genet",
-   "short_name": "NatGenet_Nam_2026_RareVariantEffectEstimation",
+   "journal": "NG",
+   "short_name": "NG_Nam_2026_RareVariantEffectEstimation",
    "title": "Rare variant effect estimation and polygenic risk prediction",
    "url": "https://doi.org/10.1038/s41588-026-02705-9"
   },
@@ -900,8 +900,8 @@
     "Michael F. Wells"
    ],
    "date": "2026-08-03",
-   "journal": "Am J Hum Genet",
-   "short_name": "AmJHumGenet_Hanson_2026_CellVillagesDirichletModeling",
+   "journal": "AJHG",
+   "short_name": "AJHG_Hanson_2026_CellVillagesDirichletModeling",
    "title": "Cell villages and Dirichlet modeling map human cell fitness genetics",
    "url": "https://doi.org/10.1016/j.ajhg.2026.07.005"
   },
@@ -918,8 +918,8 @@
     "Eske M. Derks"
    ],
    "date": "2026-08-26",
-   "journal": "Nat Genet",
-   "short_name": "NatGenet_Woodward_2026_DissectingPleiotropyMajorDepressive",
+   "journal": "NG",
+   "short_name": "NG_Woodward_2026_DissectingPleiotropyMajorDepressive",
    "title": "Dissecting pleiotropy between major depressive disorder and physical disease comorbidities",
    "url": "https://doi.org/10.1038/s41588-026-02735-3"
   },
@@ -942,8 +942,8 @@
     "Shamil Sunyaev"
    ],
    "date": "2026-08-13",
-   "journal": "Nat Genet",
-   "short_name": "NatGenet_Zhang_2026_CorrelationsCausalEffectSizes",
+   "journal": "NG",
+   "short_name": "NG_Zhang_2026_CorrelationsCausalEffectSizes",
    "title": "Correlations between causal effect sizes of proximal SNPs vary with functional annotations and implicate stabilizing selection",
    "url": "https://doi.org/10.1038/s41588-026-02712-w"
   },
@@ -967,8 +967,8 @@
     "Sarah A. Tishkoff"
    ],
    "date": "2026-08-12",
-   "journal": "Am J Hum Genet",
-   "short_name": "AmJHumGenet_Hansen_2026_AnthropometricCardioMetabolicTrait",
+   "journal": "AJHG",
+   "short_name": "AJHG_Hansen_2026_AnthropometricCardioMetabolicTrait",
    "title": "Anthropometric and cardio-metabolic trait variation and genetic associations in sub-Saharan Africa",
    "url": "https://doi.org/10.1016/j.ajhg.2026.07.006"
   },
@@ -1074,8 +1074,8 @@
     "Robin Andersson"
    ],
    "date": "2026-08-01",
-   "journal": "Nat Genet",
-   "short_name": "NatGenet_Sheth_2026_MappingEnhancerGeneRegulatory",
+   "journal": "NG",
+   "short_name": "NG_Sheth_2026_MappingEnhancerGeneRegulatory",
    "title": "Mapping enhancer–gene regulatory interactions from single-cell data",
    "url": "https://doi.org/10.1038/s41588-026-02695-8"
   },
@@ -1457,8 +1457,8 @@
     "Lindsay A. Farrer"
    ],
    "date": "2026-08-27",
-   "journal": "Nat Genet",
-   "short_name": "NatGenet_Kurniansyah_2026_MultiancestryPolygenicRiskScore",
+   "journal": "NG",
+   "short_name": "NG_Kurniansyah_2026_MultiancestryPolygenicRiskScore",
    "title": "A multiancestry polygenic risk score for Alzheimer’s disease is associated with cognitive decline and neuropathological hallmarks in diverse populations",
    "url": "https://doi.org/10.1038/s41588-026-02722-8"
   },
@@ -1485,8 +1485,8 @@
     "Benedikt Hallgrímsson"
    ],
    "date": "2026-08-21",
-   "journal": "Am J Hum Genet",
-   "short_name": "AmJHumGenet_Aponte_2026_SharedGeneticBasisStructure",
+   "journal": "AJHG",
+   "short_name": "AJHG_Aponte_2026_SharedGeneticBasisStructure",
    "title": "Shared genetic basis and structure of syndromic and normal facial variation",
    "url": "https://doi.org/10.1016/j.ajhg.2026.07.014"
   },
@@ -1507,7 +1507,7 @@
     "Adam J. de Smith"
    ],
    "date": "2026-07-01",
-   "journal": "Am J Hum Genet",
+   "journal": "AJHG",
    "short_name": "AJHG_Li_2026_NeonatalBloodCellGWAS",
    "title": "Genome-wide association study and predictors of neonatal blood cell traits in Hispanic newborns",
    "url": "https://doi.org/10.1016/j.ajhg.2026.06.008"
@@ -1530,8 +1530,8 @@
     "Alexendar R. Perez"
    ],
    "date": "2026-08-19",
-   "journal": "Nat Commun",
-   "short_name": "NatCommun_Legrand_2026_SepsisAKIPlasmaProteomics",
+   "journal": "NC",
+   "short_name": "NC_Legrand_2026_SepsisAKIPlasmaProteomics",
    "title": "Plasma proteomics defines two reproducible subphenotypes of sepsis-associated acute kidney injury with distinct outcomes",
    "url": "https://www.nature.com/articles/s41467-026-76889-3"
   },
@@ -1716,10 +1716,10 @@
    "date": "2026-08-17",
    "doi": "10.1038/s41588-026-02705-9",
    "id": "10.1038_s41588-026-02705-9",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.903,
    "score": 7.031,
-   "short_name": "NatGenet_Nam_2026_RareVariantEffectEstimation",
+   "short_name": "NG_Nam_2026_RareVariantEffectEstimation",
    "title": "Rare variant effect estimation and polygenic risk prediction",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02705-9",
@@ -1756,10 +1756,10 @@
    "date": "2026-08-01",
    "doi": "10.1038/s41588-026-02695-8",
    "id": "10.1038_s41588-026-02695-8",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.89,
    "score": 6.864,
-   "short_name": "NatGenet_Sheth_2026_MappingEnhancerGeneRegulatory",
+   "short_name": "NG_Sheth_2026_MappingEnhancerGeneRegulatory",
    "title": "Mapping enhancer–gene regulatory interactions from single-cell data",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02695-8",
@@ -1816,10 +1816,10 @@
    "date": "2026-08-12",
    "doi": "10.1016/j.ajhg.2026.07.006",
    "id": "10.1016_j.ajhg.2026.07.006",
-   "journal": "Am J Hum Genet",
+   "journal": "AJHG",
    "p_pick": 0.813,
    "score": 6.132,
-   "short_name": "AmJHumGenet_Hansen_2026_AnthropometricCardioMetabolicTrait",
+   "short_name": "AJHG_Hansen_2026_AnthropometricCardioMetabolicTrait",
    "title": "Anthropometric and cardio-metabolic trait variation and genetic associations in sub-Saharan Africa",
    "type": "published",
    "url": "https://doi.org/10.1016/j.ajhg.2026.07.006",
@@ -1843,10 +1843,10 @@
    "date": "2026-08-14",
    "doi": "10.1016/j.xgen.2026.101325",
    "id": "10.1016_j.xgen.2026.101325",
-   "journal": "Cell Genom",
+   "journal": "CG",
    "p_pick": 0.71,
    "score": 5.453,
-   "short_name": "CellGenom_Kim_2026_IdentifyingIndependentCausalCell",
+   "short_name": "CG_Kim_2026_IdentifyingIndependentCausalCell",
    "title": "Identifying independent causal cell types for human diseases and risk variants",
    "type": "published",
    "url": "https://doi.org/10.1016/j.xgen.2026.101325",
@@ -1868,10 +1868,10 @@
    "date": "2026-08-26",
    "doi": "10.1038/s41588-026-02727-3",
    "id": "10.1038_s41588-026-02727-3",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.7,
    "score": 5.393,
-   "short_name": "NatGenet_Kayaalp_2026_PredictionHumanMissenseVariant",
+   "short_name": "NG_Kayaalp_2026_PredictionHumanMissenseVariant",
    "title": "Prediction of human missense variant effects from functional evidence",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02727-3",
@@ -1927,10 +1927,10 @@
    "date": "2026-08-27",
    "doi": "10.1038/s41588-026-02722-8",
    "id": "10.1038_s41588-026-02722-8",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.691,
    "score": 5.344,
-   "short_name": "NatGenet_Kurniansyah_2026_MultiancestryPolygenicRiskScore",
+   "short_name": "NG_Kurniansyah_2026_MultiancestryPolygenicRiskScore",
    "title": "A multiancestry polygenic risk score for Alzheimer’s disease is associated with cognitive decline and neuropathological hallmarks in diverse populations",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02722-8",
@@ -1952,10 +1952,10 @@
    "date": "2026-08-26",
    "doi": "10.1038/s41588-026-02735-3",
    "id": "10.1038_s41588-026-02735-3",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.555,
    "score": 4.651,
-   "short_name": "NatGenet_Woodward_2026_DissectingPleiotropyMajorDepressive",
+   "short_name": "NG_Woodward_2026_DissectingPleiotropyMajorDepressive",
    "title": "Dissecting pleiotropy between major depressive disorder and physical disease comorbidities",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02735-3",
@@ -1983,10 +1983,10 @@
    "date": "2026-08-13",
    "doi": "10.1038/s41588-026-02712-w",
    "id": "10.1038_s41588-026-02712-w",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.515,
    "score": 4.46,
-   "short_name": "NatGenet_Zhang_2026_CorrelationsCausalEffectSizes",
+   "short_name": "NG_Zhang_2026_CorrelationsCausalEffectSizes",
    "title": "Correlations between causal effect sizes of proximal SNPs vary with functional annotations and implicate stabilizing selection",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02712-w",
@@ -2111,10 +2111,10 @@
    "date": "2026-08-01",
    "doi": "10.1038/s41588-026-02681-0",
    "id": "10.1038_s41588-026-02681-0",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.428,
    "score": 4.045,
-   "short_name": "NatGenet_Malysheva_2026_HighResolutionPromoterInteraction",
+   "short_name": "NG_Malysheva_2026_HighResolutionPromoterInteraction",
    "title": "High-resolution promoter interaction analysis implicates genes involved in activation of type 3 innate lymphoid cells in immune disease risk",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02681-0",
@@ -2202,10 +2202,10 @@
    "date": "2026-08-11",
    "doi": "10.1038/s41588-026-02716-6",
    "id": "10.1038_s41588-026-02716-6",
-   "journal": "Nat Genet",
+   "journal": "NG",
    "p_pick": 0.337,
    "score": 3.587,
-   "short_name": "NatGenet_Lee_2026_PlasticityHumanMicrogliaBrain",
+   "short_name": "NG_Lee_2026_PlasticityHumanMicrogliaBrain",
    "title": "Plasticity of human microglia and brain perivascular macrophages in aging and Alzheimer’s disease",
    "type": "published",
    "url": "https://doi.org/10.1038/s41588-026-02716-6",
@@ -2623,10 +2623,10 @@
    "date": "2026-08-06",
    "doi": "10.1016/j.ajhg.2026.07.008",
    "id": "10.1016_j.ajhg.2026.07.008",
-   "journal": "Am J Hum Genet",
+   "journal": "AJHG",
    "p_pick": 0.289,
    "score": 3.323,
-   "short_name": "AmJHumGenet_Axakova_2026_SystematicProactiveEvaluationAIRE",
+   "short_name": "AJHG_Axakova_2026_SystematicProactiveEvaluationAIRE",
    "title": "Systematic and proactive evaluation of AIRE missense variant effects",
    "type": "published",
    "url": "https://doi.org/10.1016/j.ajhg.2026.07.008",
@@ -2647,10 +2647,10 @@
    "date": "2026-08-15",
    "doi": "10.1038/s41467-026-76693-z",
    "id": "10.1038_s41467-026-76693-z",
-   "journal": "Nat Commun",
+   "journal": "NC",
    "p_pick": 0.282,
    "score": 3.281,
-   "short_name": "NatCommun_Zhang_2026_EstimatingGeneticCorrelationJointly",
+   "short_name": "NC_Zhang_2026_EstimatingGeneticCorrelationJointly",
    "title": "Estimating genetic correlation jointly using individual-level and summary-level GWAS data",
    "type": "published",
    "url": "https://doi.org/10.1038/s41467-026-76693-z",
@@ -2682,10 +2682,10 @@
    "date": "2026-08-21",
    "doi": "10.1016/j.ajhg.2026.07.014",
    "id": "10.1016_j.ajhg.2026.07.014",
-   "journal": "Am J Hum Genet",
+   "journal": "AJHG",
    "p_pick": 0.256,
    "score": 3.127,
-   "short_name": "AmJHumGenet_Aponte_2026_SharedGeneticBasisStructure",
+   "short_name": "AJHG_Aponte_2026_SharedGeneticBasisStructure",
    "title": "Shared genetic basis and structure of syndromic and normal facial variation",
    "type": "published",
    "url": "https://doi.org/10.1016/j.ajhg.2026.07.014",

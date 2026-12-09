@@ -25,8 +25,8 @@ junk_doi = ['^10\.1038/d\d', '^(?!10\.(1038|1126|1016|1101|64898)/)']
 nature_article_types = ["Article", "Letter", "Analysis", "Resource", "Technical Report", "Brief Communication",
   "Review Article", "Review", "Perspective", "Matters Arising", "Registered Report", "Methods"]
 
-# Journals, fetched from OpenAlex by ISSN. `abbr` is the official title abbreviation shown in the
-# Journal column and in short names. `key` is the venue key in data/model.json: keep it stable.
+# Journals, fetched from OpenAlex by ISSN. `abbr` is the short label shown in the Journal column and in short names
+# (NG, NC, CG, AJHG, ...); `aliases` are the labels used before 2026-12, which papers added then may carry. `key` is the venue key in data/model.json: keep it stable.
 [[journals]]
 key = "Nature"
 name = "Nature"
@@ -36,32 +36,37 @@ issn = "0028-0836"
 [[journals]]
 key = "NG"
 name = "Nature Genetics"
-abbr = "Nat Genet"
+abbr = "NG"
+aliases = ["Nat Genet"]
 issn = "1061-4036"
 
 [[journals]]
 key = "NatCommun"
 name = "Nature Communications"
-abbr = "Nat Commun"
+abbr = "NC"
+aliases = ["Nat Commun"]
 issn = "2041-1723"
 
 [[journals]]
 key = "NRG"
 name = "Nature Reviews Genetics"
-abbr = "Nat Rev Genet"
+abbr = "NRG"
+aliases = ["Nat Rev Genet"]
 issn = "1471-0056"
 may_be_empty = true  # 2 to 18 papers a month: a month without any does not stop the run
 
 [[journals]]
 key = "NatMed"
 name = "Nature Medicine"
-abbr = "Nat Med"
+abbr = "NatMed"
+aliases = ["Nat Med"]
 issn = "1078-8956"
 
 [[journals]]
 key = "NatHumBehav"
 name = "Nature Human Behaviour"
-abbr = "Nat Hum Behav"
+abbr = "NatHumBehav"
+aliases = ["Nat Hum Behav"]
 issn = "2397-3374"
 
 [[journals]]
@@ -73,7 +78,8 @@ issn = "0036-8075"
 [[journals]]
 key = "SciTranslMed"
 name = "Science Translational Medicine"
-abbr = "Sci Transl Med"
+abbr = "SciTranslMed"
+aliases = ["Sci Transl Med"]
 issn = "1946-6234"
 
 [[journals]]
@@ -85,13 +91,15 @@ issn = "0092-8674"
 [[journals]]
 key = "CG"
 name = "Cell Genomics"
-abbr = "Cell Genom"
+abbr = "CG"
+aliases = ["Cell Genom"]
 issn = "2666-979X"
 
 [[journals]]
 key = "AJHG"
 name = "American Journal of Human Genetics"
-abbr = "Am J Hum Genet"
+abbr = "AJHG"
+aliases = ["Am J Hum Genet"]
 issn = "0002-9297"
 
 # Preprint servers (biorxiv or medrxiv) and their categories, as the server names them.

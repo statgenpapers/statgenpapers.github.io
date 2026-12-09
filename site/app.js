@@ -205,6 +205,15 @@ function urlDoi(url) {
 }
 const plainTitle = (t) => (t || "").toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+// The first part of a short name: the journal's label, or a preprint's server (Biorxiv, Medrxiv), as in the sheet.
+// Keep in step with name_label() in monthly/output.py.
+const SERVERS = [["medrxiv", "Medrxiv"], ["biorxiv", "Biorxiv"], ["arxiv", "Arxiv"], ["zenodo", "Zenodo"]];
+function nameLabel(journal, url = "") {
+  if (journal !== "Preprint" && !/rxiv|zenodo|preprint/i.test(journal)) return OLD_ABBR[journal] || abbreviate(journal) || journal;
+  const where = `${journal} ${url}`.toLowerCase();
+  return SERVERS.find(([key]) => where.includes(key))?.[1] || "Preprint";
+}
+
 // Sheet-style label Journal_Surname_Year_Keyword. Keep in step with short_name() in monthly/output.py.
 function shortName(journal, surname, year, title) {
   const t = title.replace(/['’]s\b|['’]/g, "");
@@ -245,7 +254,7 @@ function setInterest(month, handle, id, on) {
 
 // A preprint is a preprint: any preprint server is shown as "Preprint", by its name or its URL (10.1101: bioRxiv, medRxiv).
 const PREPRINT = /(bio|med|chem|psy|eco|soc)rxiv|arxiv|zenodo|preprint|research ?square|ssrn|osf\.io|authorea|qeios|10\.1101\/|10\.64898\/|10\.5281\//i;
-const shownJournal = (journal, url) => (PREPRINT.test(journal) || PREPRINT.test(url) ? "Preprint" : journal);
+const shownJournal = (journal, url) => (PREPRINT.test(journal) || PREPRINT.test(url) ? "Preprint" : OLD_ABBR[journal] || journal);
 
 // Listed papers and added papers in one shape. A listed month's added papers come with its data file, scored by its
 // run (data.added: id → Score); the month in progress shows the papers added so far, from Firestore. A listed paper
@@ -1313,9 +1322,9 @@ function note(message, error = false) {
 
 // The table's short name, Journal_FirstAuthor_Year_Keyword, made on submit: the surname from the DOI record, or else
 // from the authors typed or pasted ("Žiga Avsec, …" -> "Avsec"), "NA" if neither
-function formShortName(journal, title) {
+function formShortName(journal, title, url = "") {
   const typed = field("authors").value.split(",")[0].trim().split(/\s+/).at(-1) || undefined;
-  return shortName(journal, form.lookup.surname || typed, formDate().slice(0, 4) || String(new Date().getFullYear()), title).slice(0, 150);
+  return shortName(nameLabel(journal, url), form.lookup.surname || typed, formDate().slice(0, 4) || String(new Date().getFullYear()), title).slice(0, 150);
 }
 
 // The date field, shown as the site writes dates (2026/11/05), as stored: "2026/11/5" -> "2026-11-05"; "" if empty
@@ -1324,10 +1333,13 @@ const formDate = () => field("date").value.trim().split(/[-/]/).filter(Boolean).
 // What is known about a DOI, in one shape, or null: Crossref has journals, bioRxiv and medRxiv; DataCite has
 // Zenodo and arXiv. Each answers in well under a second; after 8 s a lookup gives up.
 // The journals the run reads, by full name, as the site shows them: keep in step with sources.toml
-const ABBR = { "nature": "Nature", "nature genetics": "Nat Genet", "nature communications": "Nat Commun",
-  "nature reviews genetics": "Nat Rev Genet", "nature medicine": "Nat Med", "nature human behaviour": "Nat Hum Behav",
-  "science": "Science", "science translational medicine": "Sci Transl Med", "cell": "Cell", "cell genomics": "Cell Genom",
-  "american journal of human genetics": "Am J Hum Genet" };
+const ABBR = { "nature": "Nature", "nature genetics": "NG", "nature communications": "NC",
+  "nature reviews genetics": "NRG", "nature medicine": "NatMed", "nature human behaviour": "NatHumBehav",
+  "science": "Science", "science translational medicine": "SciTranslMed", "cell": "Cell", "cell genomics": "CG",
+  "american journal of human genetics": "AJHG" };
+// The labels used before 2026-12 (sources.toml `aliases`), which papers added then may still carry
+const OLD_ABBR = { "Nat Genet": "NG", "Nat Commun": "NC", "Nat Rev Genet": "NRG", "Nat Med": "NatMed",
+  "Nat Hum Behav": "NatHumBehav", "Sci Transl Med": "SciTranslMed", "Cell Genom": "CG", "Am J Hum Genet": "AJHG" };
 const abbreviate = (name) => ABBR[(name || "").toLowerCase().replace(/^the /, "")];
 
 // JSON from a lookup service, or null if it fails or takes more than 8 s
@@ -1524,7 +1536,7 @@ async function submitPaper(event) {
 async function addPaper() {
   await form.pending;  // leaving the URL field for "add" starts a lookup: let it fill the form first
   const paper = { journal: field("journal").value.trim(), title: field("title").value.trim(), url: linkValue() };
-  paper.short_name = formShortName(paper.journal, paper.title);
+  paper.short_name = formShortName(paper.journal, paper.title, paper.url);
   // optional: authors, abstract and date, so an added paper shows like the others
   const authors = field("authors").value.split(/\s*[,;]\s*/).filter(Boolean).slice(0, 300), abstract = field("abstract").value.trim();
   Object.assign(paper, authors.length ? { authors } : {}, abstract ? { abstract: abstract.slice(0, 10000) } : {},
@@ -1594,8 +1606,8 @@ const tableUrl = (p) => { const doi = (p.doi || urlDoi(p.url || "")).toLowerCase
 // The list as shown, as the four-column table: tab-separated, pastes into a spreadsheet. Rows go by journal, in the
 // fixed order of JOURNAL_ORDER (any other journal after them, A to Z; preprints last), then by date, oldest first; a
 // date given only to the month or year comes first in it.
-const JOURNAL_ORDER = ["Nature", "Science", "Cell", "Nat Genet", "Nat Med", "Nat Rev Genet", "Nat Hum Behav", "Sci Transl Med",
-  "Am J Hum Genet", "Cell Genom", "Nat Commun", "PNAS"];
+const JOURNAL_ORDER = ["Nature", "Science", "Cell", "NG", "NatMed", "NRG", "NatHumBehav", "SciTranslMed", "AJHG", "CG", "NC",
+  "PNAS"];
 const journalRank = (j) => (j === "Preprint" ? JOURNAL_ORDER.length + 1 : JOURNAL_ORDER.includes(j) ? JOURNAL_ORDER.indexOf(j) : JOURNAL_ORDER.length);
 const byJournalDate = (a, b) => journalRank(a.journal) - journalRank(b.journal) || a.journal.localeCompare(b.journal)
   || (a.date || "").localeCompare(b.date || "") || a.title.localeCompare(b.title);

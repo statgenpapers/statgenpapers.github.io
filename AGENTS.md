@@ -34,7 +34,7 @@ Read `README.md` before changing anything.
   `admin`, which the rules freeze (the login refuses it). The site and docs have no concept of a lab or picks.
 - *Shortlist:* the papers of a month's pool that the site lists.
 - *Venue:* internal key of a journal (`NG`) or `Preprint` for every preprint; never shown.
-- *Journal:* the abbreviation shown (`Nat Genet`, `bioRxiv`).
+- *Journal:* the short label shown (`NG`, `AJHG`, `Preprint`).
 - *Model:* refitted by each monthly run (`monthly/train.py`) on the pools of the 12 months before the list, weight
   halving every 6 months; added papers are positives, all other pool papers negatives (as if readers read the whole
   pool). Written to `data/model.json`, with the calibration (a, b), refitted on the stored out-of-sample scores.

@@ -7,7 +7,7 @@ from monthly.score import linear, probability
 from monthly import firestore, train
 
 
-def paper(doi, title, type="published", journal="Nat Genet", published_doi="", authors=("Ada B. Smith", "Li Wei"), date="2026-10-07"):
+def paper(doi, title, type="published", journal="NG", published_doi="", authors=("Ada B. Smith", "Li Wei"), date="2026-10-07"):
     return Paper(doi=doi, url=f"https://doi.org/{doi}", title=title, authors=list(authors), venue="NG", venue_name="",
                  journal=journal, date=date, type=type, abstract="", published_doi=published_doi)
 
@@ -39,11 +39,14 @@ def test_paper_id_uses_the_firestore_alphabet():
 
 
 def test_short_name():
-    assert short_name(paper("10.1/a", "Fine-mapping of rare variants in a biobank")) == "NatGenet_Smith_2026_FineMappingRareVariants"
+    assert short_name(paper("10.1/a", "Fine-mapping of rare variants in a biobank")) == "NG_Smith_2026_FineMappingRareVariants"
     assert short_name(paper("10.1/b", "SuSiE-x: a method for the cross-ancestry case", journal="bioRxiv",
-                            authors=["J. van der Müller-O'Neil"])) == "bioRxiv_MüllerONeil_2026_SuSiEX"
-    assert short_name(paper("10.1/c", "Alzheimer’s disease genetics", authors=[])) == "NatGenet_NA_2026_AlzheimerDiseaseGenetics"
-    assert short_name(paper("10.1/d", "A cell atlas", journal="Am J Hum Genet")) == "AmJHumGenet_Smith_2026_CellAtlas"
+                            authors=["J. van der Müller-O'Neil"])) == "Biorxiv_MüllerONeil_2026_SuSiEX"
+    medrxiv = paper("10.64898/2026.11.11.26367654", "A study", journal="Preprint")
+    medrxiv.url = "https://www.medrxiv.org/content/10.64898/2026.11.11.26367654v1"
+    assert short_name(medrxiv) == "Medrxiv_Smith_2026_Study"
+    assert short_name(paper("10.1/c", "Alzheimer’s disease genetics", authors=[])) == "NG_NA_2026_AlzheimerDiseaseGenetics"
+    assert short_name(paper("10.1/d", "A cell atlas", journal="AJHG")) == "AJHG_Smith_2026_CellAtlas"
 
 
 def test_clean_and_url_doi():
@@ -124,8 +127,8 @@ def test_added_venue_and_junk_titles():
     from monthly.__main__ import added_venue
     cfg = tomllib.loads((ROOT / "sources.toml").read_text())
     paper = lambda journal, url="https://doi.org/10.1/x": {"journal": journal, "url": url}
-    assert [added_venue(cfg, paper(j)) for j in ["Nat Genet", "Nature Genetics", "nature genetics ", "bioRxiv", "Preprint", "J Unknown"]] \
-        == ["NG", "NG", "NG", "Preprint", "Preprint", ""]
+    assert [added_venue(cfg, paper(j)) for j in ["NG", "Nat Genet", "Nature Genetics", "nature genetics ", "bioRxiv", "Preprint", "J Unknown"]] \
+        == ["NG", "NG", "NG", "NG", "Preprint", "Preprint", ""]
     assert added_venue(cfg, paper("Other", "https://www.medrxiv.org/content/10.1101/2026.01.02.26300001v1")) == "Preprint"
     junk = re.compile(rf"(?:{'|'.join(cfg['junk_title'])})\b", re.I)
     assert [bool(junk.match(t)) for t in ["Correction to: X", "Correction: X", "Correction", "Author Correction: X",
