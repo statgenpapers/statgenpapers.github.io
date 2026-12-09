@@ -1587,9 +1587,13 @@ function openPanel(name) {
 
 // ---------------------------------------------------------------- controls
 
+// The table's link, one form for every paper: https://doi.org/<DOI>, whether the paper came with a DOI or a publisher's
+// or preprint server's link (version and tracking parameters dropped); a link that shows no DOI stays as it is.
+const tableUrl = (p) => { const doi = (p.doi || urlDoi(p.url || "")).toLowerCase(); return doi ? `https://doi.org/${doi}` : p.url; };
+
 // The list as shown, as the four-column table: tab-separated, pastes into a spreadsheet.
 function tableText(shown) {
-  return [TABLE_HEADER, ...shown.map((p) => [p.journal, p.short_name, p.title, p.url])]
+  return [TABLE_HEADER, ...shown.map((p) => [p.journal, p.short_name, p.title, tableUrl(p)])]
     .map((row) => row.map((cell) => String(cell).replace(/\s+/g, " ")).join("\t")).join("\n");
 }
 
