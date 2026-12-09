@@ -216,9 +216,8 @@ function shortName(journal, surname, year, title) {
   const head = colon > 0 && t.slice(0, colon).trim().split(/\s+/).length <= 3 ? t.slice(0, colon) : t;
   const words = (head.match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !STOPWORDS.has(w.toLowerCase())).slice(0, 4);
   const alnum = (s) => String(s || "").replace(/[^\p{L}\p{N}]/gu, "");
-  // keyword cut to 15 characters and surname to 12, so a short name fits an email's table (KEYWORD_CHARS in monthly/output.py)
-  return [alnum(journal), alnum(surname).slice(0, 12) || "NA", year,
-    words.map((w) => (w !== w.toLowerCase() ? w : w[0].toUpperCase() + w.slice(1))).join("").slice(0, 15)].filter(Boolean).join("_");
+  return [alnum(journal), alnum(surname) || "NA", year, words.map((w) => (w !== w.toLowerCase() ? w : w[0].toUpperCase() + w.slice(1))).join("")]
+    .filter(Boolean).join("_");
 }
 
 // A handle is the reader's login: no password, so anyone who types it acts as its owner. Handles are lower case, so

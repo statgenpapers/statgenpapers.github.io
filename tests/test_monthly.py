@@ -39,13 +39,13 @@ def test_paper_id_uses_the_firestore_alphabet():
 
 
 def test_short_name():
-    assert short_name(paper("10.1/a", "Fine-mapping of rare variants in a biobank")) == "NG_Smith_2026_FineMappingRare"
+    assert short_name(paper("10.1/a", "Fine-mapping of rare variants in a biobank")) == "NG_Smith_2026_FineMappingRareVariants"
     assert short_name(paper("10.1/b", "SuSiE-x: a method for the cross-ancestry case", journal="bioRxiv",
                             authors=["J. van der Müller-O'Neil"])) == "Preprint_MüllerONeil_2026_SuSiEX"
     medrxiv = paper("10.64898/2026.11.11.26367654", "A study", journal="Preprint")
     medrxiv.url = "https://www.medrxiv.org/content/10.64898/2026.11.11.26367654v1"
     assert short_name(medrxiv) == "Preprint_Smith_2026_Study"
-    assert short_name(paper("10.1/c", "Alzheimer’s disease genetics", authors=[])) == "NG_NA_2026_AlzheimerDiseas"
+    assert short_name(paper("10.1/c", "Alzheimer’s disease genetics", authors=[])) == "NG_NA_2026_AlzheimerDiseaseGenetics"
     assert short_name(paper("10.1/d", "A cell atlas", journal="AJHG")) == "AJHG_Smith_2026_CellAtlas"
 
 
