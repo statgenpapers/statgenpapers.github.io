@@ -2193,6 +2193,37 @@
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.17.26368322v1",
    "venue": "Preprint",
    "venue_name": "medRxiv · genetic and genomic medicine"
+  },
+  {
+   "abstract": "Autism spectrum disorder (ASD) is highly heritable, and mutations in hundreds of genes have been implicated as individually rare causes of ASD1-3. Understanding how disruptions to these functionally diverse genes lead to the core features of ASD remains a major challenge4. Moreover, ASD is three- to four-fold more common in male than in female individuals5, and female autistic people tend to carry more autosomal risk alleles for ASD compared with their male counterparts6,7; however, the biological basis of this 'female protective effect' (FPE) has remained unknown8,9. Here we show that individual perturbations of 18 ASD genes in human neural progenitor cells converge on shared effects on gene expression, including widespread downregulation of other ASD genes. De novo reconstruction of a gene regulatory network enabled identification of central transcriptional regulators that drive this transcriptomic convergence, including prominent ASD gene CHD8 and candidates including REST. Furthermore, X-linked transcription factor ZFX, which is expressed from both the active and the inactive X chromosomes in female individuals10, emerged as a key activator of many ASD genes: we propose that the higher ZFX expression level observed in the female brain can buffer damaging mutations in diverse ASD genes, contributing to the female protective effect. Together, these results show how key gene regulatory networks can become broadly and similarly dysregulated upon disruption of individual ASD genes and provide molecular insight into the female protective effect in ASD.",
+   "authors": [
+    "Rebecca E. Andersen",
+    "Maya Talukdar",
+    "Tyler Sakamoto",
+    "David Exposito-Alonso",
+    "Janet H. T. Song",
+    "Xuyu Qian",
+    "Seungil Lee",
+    "Nila Murugan",
+    "Ryan N. Delgado",
+    "Sijing Zhao",
+    "Gwenyth Eichfeld",
+    "Julia Harms",
+    "David C. Page",
+    "Christopher A. Walsh"
+   ],
+   "date": "2026-11-04",
+   "doi": "10.1038/s41586-026-11236-6",
+   "id": "10.1038_s41586-026-11236-6",
+   "journal": "Nature",
+   "p_pick": 0.228,
+   "score": 2.444,
+   "short_name": "Nature_Andersen_2026_TranscriptomicConvergenceFemaleProtective",
+   "title": "Transcriptomic convergence and the female protective effect in autism",
+   "type": "published",
+   "url": "https://doi.org/10.1038/s41586-026-11236-6",
+   "venue": "Nature",
+   "venue_name": "Nature"
   }
  ],
  "pool": 1780
