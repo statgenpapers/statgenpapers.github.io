@@ -38,7 +38,7 @@
    ],
    "date": "2026-08-06",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Callahan_2026_SuSiNE",
+   "short_name": "Preprint_Callahan_2026_SuSiNE",
    "title": "SuSiNE: Genetic fine-mapping with signed functional priors and multi-basin ensembling",
    "url": "https://www.biorxiv.org/content/10.64898/2026.07.31.742084v2"
   },
@@ -197,7 +197,7 @@
    ],
    "date": "2026-05-27",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Rafi_2026_gRelySequenceToFunctionReliability",
+   "short_name": "Preprint_Rafi_2026_gRelySequenceToFunctionReliability",
    "title": "gRely: Relyability for genome-trained sequence-to-function model predictions",
    "url": "https://www.biorxiv.org/content/10.64898/2026.05.23.727431v2.full"
   },
@@ -289,7 +289,7 @@
    ],
    "date": "2026-11-03",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Wang_2026_MPRASequenceToFunctionModels",
+   "short_name": "Preprint_Wang_2026_MPRASequenceToFunctionModels",
    "title": "Synthetic MPRA perturbation supervision improves variant-effect prediction in sequence-to-function models",
    "url": "https://www.biorxiv.org/content/10.64898/2026.11.02.763699v1"
   },
@@ -316,7 +316,7 @@
    ],
    "date": "2026-10-08",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Jee_2026_ProteomicEnvironmentalExposures",
+   "short_name": "Preprint_Jee_2026_ProteomicEnvironmentalExposures",
    "title": "Proteomic Signatures Capture Environmental Exposures Across Diverse Populations",
    "url": "https://www.medrxiv.org/content/10.64898/2026.10.06.26364311v1"
   },
@@ -952,7 +952,7 @@
    ],
    "date": "2026-09-27",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Fan_2026_MultiOmicAtlas",
+   "short_name": "Preprint_Fan_2026_MultiOmicAtlas",
    "title": "Single-Nucleus Multi-Omic Atlas Maps Regulatory Architecture and Non-Coding Variant Effects across Adult Human Tissues",
    "url": "https://www.biorxiv.org/content/10.64898/2026.09.25.754561v2"
   },
@@ -1008,7 +1008,7 @@
    ],
    "date": "2026-10-21",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Viippola_2026_SexRelatedPlasmaProteome",
+   "short_name": "Preprint_Viippola_2026_SexRelatedPlasmaProteome",
    "title": "Sex-related signatures in the plasma proteome not attributable to XX and XY chromosomes and their impact on health and disease",
    "url": "https://www.medrxiv.org/content/10.64898/2026.10.19.26365875v1"
   },
@@ -1036,7 +1036,7 @@
    ],
    "date": "2026-10-02",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Parsa_2026_ProteomicRiskGeneralizability",
+   "short_name": "Preprint_Parsa_2026_ProteomicRiskGeneralizability",
    "title": "Generalizability of proteomic risk prediction across biobanks reveals dependence on phenotype definitions",
    "url": "https://www.medrxiv.org/content/10.64898/2026.10.01.26364038v1"
   },
@@ -1057,7 +1057,7 @@
    ],
    "date": "2026-05-05",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Shim_2026_EpigenomicDiseaseHeterogeneity",
+   "short_name": "Preprint_Shim_2026_EpigenomicDiseaseHeterogeneity",
    "title": "Epigenomic regulatory programs reveal the latent heterogeneity of complex diseases",
    "url": "https://www.biorxiv.org/content/10.64898/2026.05.01.722123v2.full"
   },
@@ -1103,7 +1103,7 @@
    ],
    "date": "2026-10-16",
    "journal": "Preprint",
-   "short_name": "Zenodo_Dann_2026_TraitCausalModels",
+   "short_name": "Preprint_Dann_2026_TraitCausalModels",
    "title": "Trait Causal Models: from GWAS, perturbations, and omics to predictive models of human biology",
    "url": "https://doi.org/10.5281/zenodo.23426257"
   },
@@ -1119,7 +1119,7 @@
    ],
    "date": "2026-10-21",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Hou_2026_RareCodingVariantArchitecture",
+   "short_name": "Preprint_Hou_2026_RareCodingVariantArchitecture",
    "title": "Functional architecture of rare protein coding variation across 786,871 exomes",
    "url": "https://www.medrxiv.org/content/10.64898/2026.10.16.26365771v1"
   }

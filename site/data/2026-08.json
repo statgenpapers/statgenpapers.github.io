@@ -60,7 +60,7 @@
    ],
    "date": "2026-02-03",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Tu_2026_SequenceToFunction",
+   "short_name": "Preprint_Tu_2026_SequenceToFunction",
    "title": "A modality gap in personal-genome prediction by sequence-to-function models",
    "url": "https://www.biorxiv.org/content/10.64898/2026.02.01.702969v1"
   },
@@ -87,7 +87,7 @@
    ],
    "date": "2026-08-25",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Maffa_2026_PerturbSeqCancerVulnerabilities",
+   "short_name": "Preprint_Maffa_2026_PerturbSeqCancerVulnerabilities",
    "title": "Dissecting context-dependent cancer vulnerabilities using Perturb-seq",
    "url": "https://www.biorxiv.org/content/10.64898/2026.08.24.746802v1"
   },
@@ -207,7 +207,7 @@
    ],
    "date": "2026-08-17",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Huang_2026_AdipocyteContextDependentRegulation",
+   "short_name": "Preprint_Huang_2026_AdipocyteContextDependentRegulation",
    "title": "Metabolic disease-relevant stimuli unmask context-dependent genetic regulation of cardiometabolic loci in human adipocytes",
    "url": "https://www.biorxiv.org/content/10.64898/2026.08.12.744187v1"
   },
@@ -293,7 +293,7 @@
    ],
    "date": "2026-08-14",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Liu_2026_ContextDependentSingleCellEQTL",
+   "short_name": "Preprint_Liu_2026_ContextDependentSingleCellEQTL",
    "title": "Scalable context-dependent single-cell eQTL mapping reveals disease-relevant regulatory variation beyond static models",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.13.26360300v1"
   },
@@ -337,7 +337,7 @@
    ],
    "date": "2026-07-29",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Gu_2026_PredictingHighRiskDeprescribing",
+   "short_name": "Preprint_Gu_2026_PredictingHighRiskDeprescribing",
    "title": "Predicting Deprescribing of High-Risk Medications Using Provider EHR Use and Patient Characteristics",
    "url": "https://www.medrxiv.org/content/10.64898/2026.07.25.26358746v1"
   },
@@ -447,7 +447,7 @@
    ],
    "date": "2026-08-26",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Satterstrom_2026_AutismPleiotropicRareVariants",
+   "short_name": "Preprint_Satterstrom_2026_AutismPleiotropicRareVariants",
    "title": "Rare variation illuminates the distinct and pleiotropic genetic architecture of autism across neuropsychiatric traits",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.24.26360398v1"
   },
@@ -567,7 +567,7 @@
    ],
    "date": "2026-08-31",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Ivankovic_2026_RareVariantImputationReferencePanel",
+   "short_name": "Preprint_Ivankovic_2026_RareVariantImputationReferencePanel",
    "title": "A 515,579-Genome Reference Panel Improves Rare-Variant Imputation Across Multiple Underrepresented Populations",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.25.26361247v1"
   },
@@ -596,7 +596,7 @@
    ],
    "date": "2026-08-11",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Hu_2026_LocalAncestryAssociation",
+   "short_name": "Preprint_Hu_2026_LocalAncestryAssociation",
    "title": "A unified framework for local-ancestry-aware genetic association analysis across biobanks",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.09.26360047v1"
   },
@@ -641,7 +641,7 @@
    ],
    "date": "2026-08-23",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Zhang_2026_SingleCellCoexpressionQTL",
+   "short_name": "Preprint_Zhang_2026_SingleCellCoexpressionQTL",
    "title": "sc-pcQTL: hurdle-based co-expression modeling for multi-gene QTL mapping in single-cell RNA-seq data",
    "url": "https://www.biorxiv.org/content/10.64898/2026.08.18.745314v1"
   },
@@ -748,7 +748,7 @@
    ],
    "date": "2026-08-04",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Tomofuji_2026_CD40ContextSpecificTransEffects",
+   "short_name": "Preprint_Tomofuji_2026_CD40ContextSpecificTransEffects",
    "title": "Identifying the causal allele in the CD40 autoimmune locus enables discovery of context-specific trans-effects in B cells",
    "url": "https://www.biorxiv.org/content/10.64898/2026.07.29.741564v1"
   },
@@ -1560,7 +1560,7 @@
    ],
    "date": "2026-08-07",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Lee_2026_ChildhoodLeukemiaMultiomics",
+   "short_name": "Preprint_Lee_2026_ChildhoodLeukemiaMultiomics",
    "title": "Single-cell multiomic mapping of genetic predisposition to childhood B-cell acute lymphoblastic leukemia",
    "url": "https://www.biorxiv.org/content/10.64898/2026.08.06.743308v1"
   },
@@ -1577,7 +1577,7 @@
    ],
    "date": "2026-07-22",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Wagle_2026_PhenoverseDiseaseStates",
+   "short_name": "Preprint_Wagle_2026_PhenoverseDiseaseStates",
    "title": "Deep interpretable learning of sample representations for characterizing disease states in single-cell transcriptomics",
    "url": "https://www.biorxiv.org/content/10.64898/2026.07.21.738207v1"
   },
@@ -1601,7 +1601,7 @@
    ],
    "date": "2026-08-27",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Nadig_2026_AutismCodingMutations",
+   "short_name": "Preprint_Nadig_2026_AutismCodingMutations",
    "title": "Estimating the contribution of coding mutations to autism",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.25.26361328v1"
   },
@@ -1620,7 +1620,7 @@
    ],
    "date": "2026-08-17",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Haapaniemi_2026_ShinglesImmuneLoci",
+   "short_name": "Preprint_Haapaniemi_2026_ShinglesImmuneLoci",
    "title": "Shingles GWAS identifies seven immune loci and effects on stroke and autoimmunity",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.14.26360428v1"
   },
@@ -1642,7 +1642,7 @@
    ],
    "date": "2026-08-27",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Mangan_2026_CisRegulatoryEvolution",
+   "short_name": "Preprint_Mangan_2026_CisRegulatoryEvolution",
    "title": "Sequence-to-function deep learning decodes human cis-regulatory evolution",
    "url": "https://www.biorxiv.org/content/10.64898/2026.08.24.746818v1"
   },
@@ -1666,7 +1666,7 @@
    ],
    "date": "2026-08-10",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Messaoud_2026_SpliceosomeGeneCandidates",
+   "short_name": "Preprint_Messaoud_2026_SpliceosomeGeneCandidates",
    "title": "Analysis of spliceosome-related coding and noncoding genes and pseudogenes reveals novel candidates",
    "url": "https://www.medrxiv.org/content/10.64898/2026.08.06.26358951v1"
   },

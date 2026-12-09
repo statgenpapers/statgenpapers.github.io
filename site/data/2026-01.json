@@ -39,7 +39,7 @@
    ],
    "date": "2025-09-02",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Jiang_2026_AgeDependentPRS",
+   "short_name": "Preprint_Jiang_2026_AgeDependentPRS",
    "title": "Exposure accumulation drives age-dependent disease architectures and polygenic risk scores",
    "url": "https://www.medrxiv.org/content/10.1101/2025.08.29.25334745v3"
   },
@@ -181,7 +181,7 @@
    ],
    "date": "2026-02-05",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Warmerdam_2026_QTLGenPhase2",
+   "short_name": "Preprint_Warmerdam_2026_QTLGenPhase2",
    "title": "Trans-eQTLs reveal the architecture of human gene regulatory networks",
    "url": "https://www.medrxiv.org/content/10.64898/2026.02.04.26343575v1"
   },
@@ -211,7 +211,7 @@
    ],
    "date": "2026-02-04",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Connally_2026_FarmAnimalEvolution",
+   "short_name": "Preprint_Connally_2026_FarmAnimalEvolution",
    "title": "Farm animal evolution demonstrates hidden molecular basis of human traits",
    "url": "https://www.biorxiv.org/content/10.64898/2026.02.02.703413v1"
   },
@@ -226,7 +226,7 @@
    ],
    "date": "2026-01-02",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Rossen_2026_AfricanMAFForVariantDeleteriousness",
+   "short_name": "Preprint_Rossen_2026_AfricanMAFForVariantDeleteriousness",
    "title": "Per-allele disease and complex trait effect sizes are predominantly African MAF-dependent in European populations",
    "url": "https://www.medrxiv.org/content/10.64898/2025.12.31.25343290v2"
   },
@@ -239,7 +239,7 @@
    ],
    "date": "2026-01-28",
    "journal": "Preprint",
-   "short_name": "Biorxiv_McHale_2026_ConstraintMeasuresAcrossGenome",
+   "short_name": "Preprint_McHale_2026_ConstraintMeasuresAcrossGenome",
    "title": "The performance of genetic-constraint metrics varies significantly across the human noncoding genome",
    "url": "https://www.biorxiv.org/content/10.64898/2026.01.28.701168v1"
   },
@@ -660,7 +660,7 @@
    ],
    "date": "2026-10-01",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Constantino_2026_PhenotypeScaleGxE",
+   "short_name": "Preprint_Constantino_2026_PhenotypeScaleGxE",
    "title": "Choice of phenotype scale is critical in biobank-based G×E tests",
    "url": "https://www.biorxiv.org/content/10.64898/2026.01.20.694695v1"
   },

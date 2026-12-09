@@ -9,16 +9,12 @@ def paper_id(doi):
     return re.sub(r"[^A-Za-z0-9._-]", "_", doi)[:150]
 
 
-# A preprint's short name starts with its server, as in the sheet (Biorxiv_, Medrxiv_); the Journal column says Preprint.
-SERVERS = (("medrxiv", "Medrxiv"), ("biorxiv", "Biorxiv"), ("arxiv", "Arxiv"), ("zenodo", "Zenodo"))
+# A preprint's short name starts with Preprint, whatever the server, like its Journal column.
 
 
 def name_label(journal, url=""):
-    """The first part of a short name: the journal's label, or a preprint's server. Keep in step with nameLabel() in site/app.js."""
-    if journal == "Preprint" or re.search(r"rxiv|zenodo|preprint", journal, re.I):
-        where = f"{journal} {url}".lower()
-        return next((label for key, label in SERVERS if key in where), "Preprint")
-    return journal
+    """The first part of a short name: the journal's label, or Preprint. Keep in step with nameLabel() in site/app.js."""
+    return "Preprint" if journal == "Preprint" or re.search(r"rxiv|zenodo|preprint", f"{journal} {url}", re.I) else journal
 
 
 def short_name(p):

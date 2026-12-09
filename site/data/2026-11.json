@@ -68,7 +68,7 @@
    ],
    "date": "2026-11-20",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Mukamel_2026_GeneticArchitectureLipoproteinSimplicity",
+   "short_name": "Preprint_Mukamel_2026_GeneticArchitectureLipoproteinSimplicity",
    "title": "The genetic architecture of lipoprotein(a): simplicity, complexity, and mutability",
    "url": "https://www.biorxiv.org/content/10.64898/2026.11.16.767202v1"
   },
@@ -102,7 +102,7 @@
    ],
    "date": "2026-11-17",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Gayoso_2026_AlphaGenome2PredictsRegulatory",
+   "short_name": "Preprint_Gayoso_2026_AlphaGenome2PredictsRegulatory",
    "title": "AlphaGenome 2 predicts regulatory activity and variant effects across cell states",
    "url": "https://www.biorxiv.org/content/10.64898/2026.11.11.765857v1"
   },
@@ -173,7 +173,7 @@
    ],
    "date": "2026-11-13",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Kars_2026_PhenomicLandscapeRareGain",
+   "short_name": "Preprint_Kars_2026_PhenomicLandscapeRareGain",
    "title": "The phenomic landscape of rare gain- and loss-of-function variation",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.11.26367788v1"
   },
@@ -264,7 +264,7 @@
    ],
    "date": "2026-11-30",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Zhang_2026_RareNoncodingVariationTranscriptionally",
+   "short_name": "Preprint_Zhang_2026_RareNoncodingVariationTranscriptionally",
    "title": "Rare noncoding variation in transcriptionally active enhancers are associated with autism",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.28.26368962v1?rss=1"
   },
@@ -279,7 +279,7 @@
    ],
    "date": "2026-11-24",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Billeci_2026_SequenceFunctionEmbeddingsIndividuals",
+   "short_name": "Preprint_Billeci_2026_SequenceFunctionEmbeddingsIndividuals",
    "title": "Sequence-to-function embeddings across individuals capture rare and common variant heritability",
    "url": "https://www.biorxiv.org/content/10.64898/2026.11.23.768687v1"
   },
@@ -292,7 +292,7 @@
    ],
    "date": "2026-11-13",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Ozcelik_2026_GeneBasedMapCardiovascular",
+   "short_name": "Preprint_Ozcelik_2026_GeneBasedMapCardiovascular",
    "title": "Gene-based map of cardiovascular diseases",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.11.26367883v1"
   },
@@ -600,7 +600,7 @@
    ],
    "date": "2026-11-25",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Wang_2026_SingleCellGeneExpression",
+   "short_name": "Preprint_Wang_2026_SingleCellGeneExpression",
    "title": "Single-Cell Gene Expression Heritability Informed by Genotype × Cell-Context Interactions",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.23.26368758v1"
   },
@@ -640,7 +640,7 @@
    ],
    "date": "2026-10-20",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Liu_2026_DisentanglingPhenotypeScaleAmplification",
+   "short_name": "Preprint_Liu_2026_DisentanglingPhenotypeScaleAmplification",
    "title": "Disentangling phenotype scale, amplification, and effect heterogeneity underlying polygenic GxE architecture of complex traits",
    "url": "https://www.medrxiv.org/content/10.64898/2026.10.15.26365681v1"
   },
@@ -987,7 +987,7 @@
    ],
    "date": "2026-11-13",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Urbut_2026_HowInheritedVariationShapes",
+   "short_name": "Preprint_Urbut_2026_HowInheritedVariationShapes",
    "title": "How inherited variation shapes human disease trajectories",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.11.26367654v2"
   },
@@ -1033,7 +1033,7 @@
    ],
    "date": "2026-11-26",
    "journal": "Preprint",
-   "short_name": "Medrxiv_Kohleick_2026_HumanGeneticSupportImproves",
+   "short_name": "Preprint_Kohleick_2026_HumanGeneticSupportImproves",
    "title": "Human genetic support improves the odds of drug success but poorly predicts it",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.25.26368975v2"
   },
@@ -1067,7 +1067,7 @@
    ],
    "date": "2025-12-23",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Stewart_2025_PredictingInteractionSpecificProtein",
+   "short_name": "Preprint_Stewart_2025_PredictingInteractionSpecificProtein",
    "title": "Predicting interaction-specific protein–protein interaction perturbations by missense variants with MutPred-PPI",
    "url": "https://www.biorxiv.org/content/10.64898/2025.12.20.695738v2"
   },
@@ -1092,7 +1092,7 @@
    ],
    "date": "2026-11-12",
    "journal": "Preprint",
-   "short_name": "Biorxiv_Dong_2026_MultimodalProteinRepresentationsHuman",
+   "short_name": "Preprint_Dong_2026_MultimodalProteinRepresentationsHuman",
    "title": "Multimodal protein representations across human brain cell types",
    "url": "https://www.biorxiv.org/content/10.64898/2026.11.10.765762v1"
   },
@@ -2038,7 +2038,7 @@
    "journal": "Preprint",
    "p_pick": 0.369,
    "score": 3.262,
-   "short_name": "Medrxiv_Lamkin_2026_IncorporatingTandemRepeatsImproves",
+   "short_name": "Preprint_Lamkin_2026_IncorporatingTandemRepeatsImproves",
    "title": "Incorporating tandem repeats improves gene expression prediction models",
    "type": "preprint",
    "url": "https://www.medrxiv.org/content/10.64898/2026.10.30.26366950v1",
@@ -2057,7 +2057,7 @@
    "journal": "Preprint",
    "p_pick": 0.349,
    "score": 3.154,
-   "short_name": "Medrxiv_Si_2026_SingleCellTranscriptomeWide",
+   "short_name": "Preprint_Si_2026_SingleCellTranscriptomeWide",
    "title": "Single-Cell Transcriptome-Wide Mendelian Randomization and Colocalization Analysis Reveals Immune Cell-Specific Mechanisms in Alzheimer's Disease",
    "type": "preprint",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.03.26367234v1",
@@ -2080,7 +2080,7 @@
    "journal": "Preprint",
    "p_pick": 0.338,
    "score": 3.097,
-   "short_name": "Medrxiv_Yu_2026_ScalableCellStateResolved",
+   "short_name": "Preprint_Yu_2026_ScalableCellStateResolved",
    "title": "Scalable cell-state-resolved TWAS identified dynamic autoimmune disease genes along functional programs",
    "type": "preprint",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.20.26368605v1",
@@ -2130,7 +2130,7 @@
    "journal": "Preprint",
    "p_pick": 0.31,
    "score": 2.944,
-   "short_name": "Medrxiv_Li_2026_IntegrativeMultiAncestryMulti",
+   "short_name": "Preprint_Li_2026_IntegrativeMultiAncestryMulti",
    "title": "Integrative Multi-Ancestry and Multi-Tissue Fine-Mapping Prioritizes Candidate Causal Genes for Risk of Breast Cancer and Its Subtypes",
    "type": "preprint",
    "url": "https://www.medrxiv.org/content/10.64898/2026.11.17.26368322v1",

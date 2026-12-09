@@ -205,14 +205,9 @@ function urlDoi(url) {
 }
 const plainTitle = (t) => (t || "").toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-// The first part of a short name: the journal's label, or a preprint's server (Biorxiv, Medrxiv), as in the sheet.
+// The first part of a short name: the journal's label, or Preprint for any preprint, as in the Journal column.
 // Keep in step with name_label() in monthly/output.py.
-const SERVERS = [["medrxiv", "Medrxiv"], ["biorxiv", "Biorxiv"], ["arxiv", "Arxiv"], ["zenodo", "Zenodo"]];
-function nameLabel(journal, url = "") {
-  if (journal !== "Preprint" && !/rxiv|zenodo|preprint/i.test(journal)) return OLD_ABBR[journal] || abbreviate(journal) || journal;
-  const where = `${journal} ${url}`.toLowerCase();
-  return SERVERS.find(([key]) => where.includes(key))?.[1] || "Preprint";
-}
+const nameLabel = (journal, url = "") => (PREPRINT.test(journal) || PREPRINT.test(url) ? "Preprint" : OLD_ABBR[journal] || abbreviate(journal) || journal);
 
 // Sheet-style label Journal_Surname_Year_Keyword. Keep in step with short_name() in monthly/output.py.
 function shortName(journal, surname, year, title) {

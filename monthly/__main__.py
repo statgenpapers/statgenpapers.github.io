@@ -17,7 +17,7 @@ from . import ROOT
 from .dedupe import dedupe
 from .fetch import fetch_pool, full_authors, url_doi
 from .firestore import FIELDS, read_submissions
-from .output import name_label, paper_id, short_name
+from .output import paper_id, short_name
 from .score import embed, linear, load_model, probability
 from .train import POOLS, backfill, fit, index, month_at, save_pool
 
@@ -42,7 +42,7 @@ def added_papers(submissions, cfg=None):
         if p.get("journal") in old:
             p["journal"] = old[p["journal"]]
         head, sep, rest = p.get("short_name", "").partition("_")
-        label = old.get(head) or (name_label("Preprint", p.get("url", "")) if head == "Preprint" else head)
+        label = old.get(head) or ("Preprint" if head in ("Biorxiv", "Medrxiv", "biorxiv", "medrxiv", "Zenodo") else head)
         if sep and label != head:
             p["short_name"] = f"{label}_{rest}"
         return p
