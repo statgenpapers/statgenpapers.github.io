@@ -335,7 +335,7 @@ function createRow(p, month = state.month, vote = () => toggleInterest(p.id, mon
   q(".remove-own").addEventListener("click", link(() => removeSubmission(li.paper)));
   if (p.added && p.p_pick == null) {  // next month's page: scored by its run
     q(".pct").textContent = "–";
-    q(".pick").title = `Scored when the ${monthName(month)} list comes out, on ${monthName(nextMonth(month))}/10`;
+    q(".pick").title = `Scored when the ${monthName(month)} list comes out, on ${monthName(nextMonth(month))}/09`;
   } else if (p.p_pick != null) {
     q(".pct").textContent = `${Math.round(100 * p.p_pick)}%`;
     q(".pick").title = p.added ? "Added by someone; the model's prediction of how likely it is of interest"

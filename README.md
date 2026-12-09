@@ -6,9 +6,9 @@ the list, and add papers, which the model learns from. It costs $0 and needs no 
 
 ## How it works
 
-1. **Monthly run.** On the 10th, `.github/workflows/monthly.yml` runs `python -m monthly`: it fetches last month's
+1. **Monthly run.** On the 9th, `.github/workflows/monthly.yml` runs `python -m monthly`: it fetches last month's
    ~2,000 candidates (`sources.toml`), refits the model, writes `site/data/YYYY-MM.json` and `data/model.json`,
-   and deploys `site/`. Added papers show with a person icon once their month is listed. The 11th
+   and deploys `site/`. Added papers show with a person icon once their month is listed. The 10th
    to 14th retry a failed run; a source with no papers stops a run instead of shipping a list without it.
 2. **Model** (`monthly/train.py`): a `potion-base-32M` embedding of title and abstract plus the venue, through a
    logistic regression on the pools of the 12 months before the list (weight halving every 6 months; added papers

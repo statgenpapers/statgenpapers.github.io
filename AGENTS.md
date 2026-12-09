@@ -28,7 +28,7 @@ Read `README.md` before changing anything.
 ## Terminology
 
 - *Pool:* a month's ~2,000 candidates after the junk filter and dedupe.
-- *Monthly run:* `python -m monthly` (`monthly/`), started by `.github/workflows/monthly.yml` on the 10th; builds last
+- *Monthly run:* `python -m monthly` (`monthly/`), started by `.github/workflows/monthly.yml` on the 9th; builds last
   month's list.
 - *Cold start:* the picks of 2025-11 to 2026-10, the first months the model learns from; on the site as papers added by
   `admin`, which the rules freeze (the login refuses it). The site and docs have no concept of a lab or picks.

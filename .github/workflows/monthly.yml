@@ -5,9 +5,9 @@ name: Monthly list and deploy
 # start another run, which is why the deploy is part of this workflow.
 on:
   schedule:
-    # 09:23 UTC on the 10th: the list for the previous month. The 11th to 14th retry a failed or dropped run (each
+    # 09:23 UTC on the 9th: the list for the previous month. The 10th to 14th retry a failed or dropped run (each
     # builds every month after the latest list, so nothing once it is in) and redeploy.
-    - cron: "23 9 10-14 * *"
+    - cron: "23 9 9-14 * *"
   workflow_dispatch:
     inputs:
       month:
