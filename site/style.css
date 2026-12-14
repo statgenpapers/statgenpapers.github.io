@@ -90,14 +90,15 @@ button:disabled { opacity: .4; cursor: default; }
 #login { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
 #login label { margin: 0; }
 #login p { flex-basis: 100%; margin: 0; }  /* the hint sits one row-gap under the field */
-#add label { display: grid; grid-template-columns: 6.5rem minmax(0, 40rem); align-items: baseline; }
+#add label { display: grid; grid-template-columns: 4.5rem minmax(0, 40rem); align-items: baseline; margin: .25rem 0; }
 #add input, #add textarea { width: 100%; resize: vertical; }
 #add textarea { line-height: 1.45; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 #login-handle, .handle-form input { width: 12rem; }
-#add .also label { display: flex; align-items: center; gap: .4rem; width: max-content; margin: .5rem 0; color: var(--body); cursor: pointer; }
+#add .also label { display: flex; align-items: center; gap: .4rem; width: max-content; margin: .45rem 0; color: var(--body); cursor: pointer; }
 #add .also input { width: auto; margin: 0; }
-#add > .hint, #add > div { margin-left: calc(6.5rem + .6rem); }  /* under the fields, not the labels */
+#add > #add-note { margin: .1rem 0 .45rem; }  /* a status line, hugging the DOI it is about */
+#add > .hint, #add > div { margin-left: calc(4.5rem + .6rem); }  /* under the fields, not the labels */
 .hint { color: var(--muted); font-size: var(--fs-small); }
 .toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 10; width: max-content; max-width: calc(100vw - 2rem);
   padding: .6rem .8rem; color: var(--text); font-size: var(--fs-meta); }
