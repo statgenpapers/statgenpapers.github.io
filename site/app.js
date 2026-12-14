@@ -1496,6 +1496,7 @@ function resetAnyway() {
   form.anyway = null;
   $("add").querySelector("button[type=submit]").textContent = submitLabel();
   $("add-cancel").textContent = form.editing ? "cancel" : "clear";
+  $("add-also").hidden = !!form.editing;  // an edit keeps the paper's interest as it is
   $("add-warn").textContent = "";
 }
 
@@ -1562,9 +1563,11 @@ async function addPaper() {
     batch.set(keyRef(month, ref.id), { key });
     batch.set(interestRef(month, handle), { added: fb.arrayUnion(ref.id), keys: { [ref.id]: key }, paper: ref.id }, { merge: true });
     await batch.commit();
+    // "I also want to upvote this paper": the reader's ▲ on it too, a write of its own (the rules take a new paper without interest)
+    const interested = $("add-interest").checked && await setInterest(month, handle, ref.id, true).then(() => true, (e) => (console.warn("interest", e), false));
     closeForm();
     $("add-open").focus({ preventScroll: true });
-    toast(`Added to ${monthName(month)}; it gets a Score on ${monthName(nextMonth(month))}/10.`);
+    toast(`Added to ${monthName(month)}${interested ? ", with your interest" : ""}; it gets a Score on ${monthName(nextMonth(month))}/10.`);
   } catch (e) {
     console.warn(e);
     note(`The paper was not ${form.editing ? "saved" : "added"}. Please try again later.`, true);
