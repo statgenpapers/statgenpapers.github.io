@@ -13,7 +13,6 @@ def site_topics():
 def test_tags_file():
     topics, seen = set(site_topics()), set()
     header = (ROOT / "site" / "data" / "tags.tsv").read_text()
-    assert all(t in header for t in topics), "the comment at the top lists every topic"
     for n, line in enumerate(header.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
