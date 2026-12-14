@@ -1311,7 +1311,7 @@ const field = (name) => $(`add-${name}`);
 
 // The line under the DOI field: how the lookup went, or else what the field does
 function note(message, error = false) {
-  $("add-note").textContent = message || "Paste the DOI first: title, journal, authors, date and abstract fill in from it.";
+  $("add-note").textContent = message;  // the DOI field's placeholder says the rest fills in from it
   $("add-note").classList.toggle("error", error);
 }
 
