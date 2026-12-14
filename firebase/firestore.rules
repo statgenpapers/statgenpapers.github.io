@@ -39,12 +39,9 @@ service cloud.firestore {
       allow get: if true;
       allow create, update: if signedIn() && validMonth(month) && (countChange(month) || topicChange());
     }
-    // The topics a paper may have: the same list as TOPICS in site/app.js (rules.test.js checks)
-    function topics() {
-      return ['rare coding', 'rare noncoding', 'fine-mapping', 'risk prediction', 'molQTL', 'single-cell',
-        'genetic architecture', 'ancestry', 'variant effect predictor', 'machine learning', 'evolution', 'drug', 'functional assays'];
-    }
-    // One paper's topics set, to distinct topics of the list (an empty list clears them); nothing else changed
+    // One paper's tags set: a list of up to 20 distinct short names (an empty list clears them); nothing else changed.
+    // Which names there are is site/data/tags.txt, edited by pull request: the site shows only those, so a new tag
+    // needs no change here.
     function topicChange() {
       let after = request.resource.data;
       let before = resource == null ? {} : resource.data;
@@ -53,9 +50,10 @@ service cloud.firestore {
       return after.keys().hasOnly(['counts', 'paper', 'tags']) && after.get('counts', {}) == before.get('counts', {})
         && validPaper(p) && tags is map && tags.size() <= 2000
         && tags.diff(before.get('tags', {})).affectedKeys().hasOnly([p]) && p in tags
-        && tags[p] is list && tags[p].size() <= topics().size() && tags[p].toSet().size() == tags[p].size()
-        && tags[p].toSet().hasOnly(topics());
+        && tags[p] is list && tags[p].size() <= 20 && tags[p].toSet().size() == tags[p].size() && tagNames(tags[p]);
     }
+    function tag(l, i) { return l.size() <= i || (l[i] is string && l[i].matches('^[^;\\n]{1,40}$')); }
+    function tagNames(l) { return tag(l, 0) && tag(l, 1) && tag(l, 2) && tag(l, 3) && tag(l, 4) && tag(l, 5) && tag(l, 6) && tag(l, 7) && tag(l, 8) && tag(l, 9) && tag(l, 10) && tag(l, 11) && tag(l, 12) && tag(l, 13) && tag(l, 14) && tag(l, 15) && tag(l, 16) && tag(l, 17) && tag(l, 18) && tag(l, 19); }
     function before0(r) { return r == null ? {} : r.data; }
     // One count up or down by one, not below 0; or an added paper's count dropped with the paper
     function countChange(m) {

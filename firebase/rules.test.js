@@ -255,20 +255,13 @@ test("everything else is closed, including the votes of the first version", asyn
   await assertFails(setDoc(doc(db("uid-a"), "other/x"), { a: 1 }));
 });
 
-// Topics: any signed-in browser sets one paper's list, from the site's TOPICS
+// Topics: any signed-in browser sets one paper's list of tags (the site shows those of data/tags.txt)
 const setTopics = (uid, p, list, extra = {}) => setDoc(monthRef(db(uid)), { tags: { [p]: list }, paper: p, ...extra }, { merge: true });
 async function tagsOf(p) {
   let t;
   await env.withSecurityRulesDisabled(async (ctx) => { t = (await getDoc(doc(ctx.firestore(), "months", M))).get("tags")?.[p]; });
   return t;
 }
-test("the rules' topics are the site's TOPIC_GROUPS", () => {
-  const list = (text, re) => JSON.parse(`[${text.match(re)[1].replace(/'/g, '"')}]`);
-  const groups = readFileSync(new URL("../site/app.js", import.meta.url), "utf8").match(/const TOPIC_GROUPS = \[([\s\S]*?)\n\];/)[1];
-  const site = [...groups.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  const rules = list(readFileSync(new URL("firestore.rules", import.meta.url), "utf8"), /function topics\(\) \{\s*return \[([^\]]*)\]/);
-  assert(JSON.stringify(site.sort()) === JSON.stringify(rules.sort()));  // the same topics; the site sets their order
-});
 test("a signed-in browser sets, changes and clears a paper's topics; the counts stay", async () => {
   await assertSucceeds(setTopics("uid-b", P, ["rare coding", "risk prediction"]));
   assert(JSON.stringify(await tagsOf(P)) === '["rare coding","risk prediction"]');
@@ -279,11 +272,18 @@ test("a signed-in browser sets, changes and clears a paper's topics; the counts 
   await assertSucceeds(interest("uid-b", "bob", P, true));  // counts still move with topics in the document
   assert(await count(M, P) === 2);
 });
-test("topics: only from the list, no repeats, one paper a write, nothing else changed", async () => {
+test("tags: short names, at most 20, no repeats, one paper a write, nothing else changed", async () => {
   await assertFails(setTopics(null, P, ["risk prediction"]));
-  await assertFails(setTopics("uid-b", P, ["spam"]));
-  await assertFails(setTopics("uid-b", P, ["G×E"]));
-  await assertSucceeds(setTopics("uid-b", P, ["risk prediction", "single-cell", "ancestry", "variant effect predictor"]));  // no cap but the list
+  await assertSucceeds(setTopics("uid-b", P, ["a new tag", "G×E"]));  // any name: the site shows those of its list
+  await assertFails(setTopics("uid-b", P, ["x".repeat(41)]));
+  await assertFails(setTopics("uid-b", P, [""]));
+  await assertFails(setTopics("uid-b", P, ["a; b"]));
+  await assertFails(setTopics("uid-b", P, ["ok", 5]));
+  const many = Array.from({ length: 20 }, (_, i) => `tag ${i}`);
+  await assertSucceeds(setTopics("uid-b", P, many));
+  await assertFails(setTopics("uid-b", P, [...many, "tag 20"]));
+  await assertFails(setTopics("uid-b", P, [...many.slice(0, 19), "x".repeat(41)]));  // the last one is checked too
+  await assertSucceeds(setTopics("uid-b", P, ["risk prediction", "single-cell", "ancestry", "variant effect predictor"]));
   await assertFails(setTopics("uid-b", P, ["risk prediction", "risk prediction"]));
   await assertFails(setTopics("uid-b", P, "risk prediction"));
   await assertFails(setDoc(monthRef(db("uid-b")), { tags: { [P]: ["risk prediction"], [Q]: ["risk prediction"] }, paper: P }, { merge: true }));

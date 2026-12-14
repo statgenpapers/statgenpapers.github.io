@@ -33,35 +33,19 @@ const state = {
 };
 const rows = new Map();  // paper id -> <li>
 
-// Topic tags, from two places, shown together: those readers set, in months/{m} (field tags: {paper id: [topic, ...]}),
-// read with the counts, so no extra read; and data/tags.tsv ("DOI<tab>topic; topic" a line), edited by pull request,
-// one static file started by index.html with the month's file, so a list first shows with its topics (no row grows
-// a line later). The topics are the list TOPICS, which firestore.rules repeats.
-// In groups of related topics, so related ones sit together in the "+" list and on a paper.
-const TOPIC_GROUPS = [
-  ["rare coding", "rare noncoding", "variant effect predictor", "functional assays"],
-  ["fine-mapping", "molQTL", "single-cell"],
-  ["genetic architecture", "ancestry", "evolution", "risk prediction"],
-  ["machine learning", "drug"],
-];
-const TOPICS = TOPIC_GROUPS.flat();
-const topics = { names: TOPICS, live: new Map(), file: new Map(), doi: new Map() };  // file: DOI -> topics; doi: paper id -> DOI
-const readerTopicsOf = (id) => topics.live.get(id) ?? [];
-const fileTopicsOf = (id) => topics.file.get(topics.doi.get(id)) ?? [];
+// Topic tags. Which tags there are is data/tags.txt, one a line, in the order of the "+" list (related ones together),
+// edited by pull request; index.html starts it with the month's file, so a list first shows with its tags. Which paper
+// has which tags, readers set on the site: months/{m}, field tags {paper id: [tag, ...]}, read with the counts, so no
+// extra read. A stored tag that is not in the list is not shown.
+const topics = { names: [], live: new Map() };
 const topicsOf = (id) => {
-  const reader = readerTopicsOf(id), file = fileTopicsOf(id);
-  return TOPICS.filter((t) => reader.includes(t) || file.includes(t));
+  const set = topics.live.get(id) ?? [];
+  return topics.names.filter((t) => set.includes(t));
 };
-const knowDoi = (p) => { const doi = (p.doi || urlDoi(p.url || "")).toLowerCase(); if (doi) topics.doi.set(p.id, doi); };
 let topicsLoaded = null;
 function loadTopics() {
-  topicsLoaded ??= (early.tags ?? fetch("data/tags.tsv", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""), () => "")).then((text) => {
-    for (const line of text.split("\n")) {
-      if (!line.trim() || line.startsWith("#")) continue;
-      const [doi, list = ""] = line.split("\t"), names = list.split(";").map((t) => t.trim());
-      const key = urlDoi(doi.trim());
-      if (key) topics.file.set(key, TOPICS.filter((t) => names.includes(t) || (topics.file.get(key) ?? []).includes(t)));
-    }
+  topicsLoaded ??= (early.tags ?? fetch("data/tags.txt", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : ""), () => "")).then((text) => {
+    topics.names = [...new Set(text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#")))];
   });
   return topicsLoaded;
 }
@@ -72,7 +56,7 @@ function liveTopics(tags) {  // a month document's tags
   for (const [id, stored] of Object.entries(tags ?? {})) {
     if (!Array.isArray(stored)) continue;
     const list = stored.map((t) => RENAMED[t] ?? t);
-    topics.live.set(id, TOPICS.filter((t) => list.includes(t)));
+    topics.live.set(id, list);
   }
 }
 function topicLinks(id) {
@@ -97,23 +81,16 @@ function topicPicker(p, month, anchor) {
   box.setAttribute("aria-label", "Topics");
   const inputs = [];
   const line = el("div", "topic-line");
-  for (const group of TOPIC_GROUPS) {
-    for (const name of group) {
-      const fixed = fileTopicsOf(p.id).includes(name);  // from tags.tsv: changed there, by pull request
-      const label = el("label", "tag choice"), input = Object.assign(el("input"), { type: "checkbox", checked: fixed || readerTopicsOf(p.id).includes(name),
-        disabled: fixed, value: name });
-      label.title = fixed ? "Set in tags.tsv on GitHub" : "";
-      input.addEventListener("change", () => {
-        setTopics(p.id, month, inputs.filter((i) => i.checked && !i.disabled).map((i) => i.value), anchor.closest(".paper"));
-      });
-      inputs.push(input);
-      label.append(input, name);
-      line.append(label);
-    }
+  for (const name of topics.names) {
+    const label = el("label", "tag choice"), input = Object.assign(el("input"), { type: "checkbox", checked: topicsOf(p.id).includes(name), value: name });
+    input.addEventListener("change", () => setTopics(p.id, month, inputs.filter((i) => i.checked).map((i) => i.value), anchor.closest(".paper")));
+    inputs.push(input);
+    label.append(input, name);
+    line.append(label);
   }
   box.append(line);
-  const note = el("p", "hint", "Click to add or remove. Add new tags in ");  // tags.tsv on GitHub, edited by pull request
-  note.append(Object.assign(el("a", "", "GitHub repo"), { href: "https://github.com/statgenpapers/statgenpapers.github.io/blob/main/site/data/tags.tsv",
+  const note = el("p", "hint", "Click to add or remove. Add new tags in ");  // tags.txt on GitHub, edited by pull request
+  note.append(Object.assign(el("a", "", "GitHub repo"), { href: "https://github.com/statgenpapers/statgenpapers.github.io/blob/main/site/data/tags.txt",
     target: "_blank", rel: "noopener" }), ".");
   box.append(note);
   anchor.setAttribute("aria-expanded", "true");
@@ -321,7 +298,6 @@ function createRow(p, month = state.month, vote = () => toggleInterest(p.id, mon
   q(".source").title = p.type === "preprint" ? "" : p.venue_name || "";  // a journal's full name; preprints stay "Preprint"
   const a = p.authors || [], cut = a.length === 100;  // a preprint source may cut the list at 100 authors
   q(".meta").textContent = authorLine(a);
-  knowDoi(p);
   paintTopics(li, p.id);
   q(".tag-add").addEventListener("click", (event) => {
     const add = event.currentTarget;
@@ -522,7 +498,7 @@ async function loadMonth(month) {
   history.replaceState(null, "", `?month=${month}`);  // the latest month too: the address always names the month shown
   closeForm();  // the form shows only on the next month's page
   listen();
-  // next month has no file yet; the topics of tags.tsv are in before the rows show
+  // next month has no file yet; the list of tags is in before the rows show
   const [data] = await Promise.all([upcoming() ? { papers: [], added: {}, upcoming: true } : monthData(month), loadTopics()]);
   if (state.month !== month) return;  // the reader moved on while this was loading
   state.data = data;
@@ -863,7 +839,6 @@ function setSearchText(text) {
 // A paper as search and topic pages use it: its month, and its text, folded once, when a search first reads it (topic
 // and interested pages never do): head, the title and authors; rest, everything else search looks in
 function searchEntry(p, month) {
-  knowDoi(p);
   return { p, month };
 }
 const headOf = (x) => (x.head ??= fold(`${x.p.title} ${(x.p.authors || []).join(" ")}`));

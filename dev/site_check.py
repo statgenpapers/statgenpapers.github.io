@@ -89,6 +89,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     shutil.copytree(SITE, tmp, dirs_exist_ok=True, ignore=shutil.ignore_patterns("data"))
     (Path(tmp) / "data").mkdir()
     (Path(tmp) / "data" / "index.json").write_text(json.dumps({"months": [MONTH]}))
+    shutil.copy(SITE / "data" / "tags.txt", Path(tmp) / "data")  # the list of tags, as on the site
     (Path(tmp) / "data" / f"{MONTH}.json").write_text(json.dumps({"month": MONTH, "pool": 99, "papers": PAPERS}))
     if EMULATOR:  # point the copy at the local emulators; the site itself has no emulator code
         app = Path(tmp) / "app.js"

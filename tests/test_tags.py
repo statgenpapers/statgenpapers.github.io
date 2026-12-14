@@ -1,27 +1,15 @@
-"""site/data/tags.tsv, edited by pull request: each line a DOI, a tab, and topics from the site's TOPICS."""
+"""site/data/tags.txt, edited by pull request: the tags readers can set on a paper, one a line, in the "+" list's order."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def site_topics():
-    text = (ROOT / "site" / "app.js").read_text()
-    return re.findall(r'"([^"]+)"', re.search(r"const TOPIC_GROUPS = \[(.*?)\n\];", text, re.S).group(1))
-
-
 def test_tags_file():
-    topics, seen = set(site_topics()), set()
-    header = (ROOT / "site" / "data" / "tags.tsv").read_text()
-    for n, line in enumerate(header.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
-        parts = line.split("\t")
-        assert len(parts) == 2, f"line {n}: a DOI, one tab, then the topics"
-        doi, names = parts[0].strip().lower(), [t.strip() for t in parts[1].split(";") if t.strip()]
-        assert re.fullmatch(r"10\.\d{4,9}/\S+", doi), f"line {n}: {parts[0]!r} is not a DOI (10.xxxx/...)"
-        assert doi not in seen, f"line {n}: {doi} is listed twice"
-        seen.add(doi)
-        assert names, f"line {n}: no topics"
-        unknown = [t for t in names if t not in topics]
-        assert not unknown, f"line {n}: {unknown} not in the list: {sorted(topics)}"
+    lines = (ROOT / "site" / "data" / "tags.txt").read_text().splitlines()
+    tags = [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+    assert tags, "at least one tag"
+    assert len(tags) == len(set(tags)), "each tag once"
+    for tag in tags:  # what firestore.rules accepts as a tag name
+        assert re.fullmatch(r"[^;\n]{1,40}", tag), f"{tag!r}: 1 to 40 characters, no ';'"
+    assert len(tags) <= 20, "firestore.rules takes at most 20 tags on a paper"
