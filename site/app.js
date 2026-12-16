@@ -1706,7 +1706,7 @@ async function init() {
   }
   field("abstract").addEventListener("input", fitAbstract);
   $("add").addEventListener("input", () => form.anyway && resetAnyway());  // an edited form is checked afresh
-  if (matchMedia("(max-width: 640px)").matches) field("url").placeholder = "doi.org/…, nature.com/… or pubmed link";  // a phone's width: the examples only
+  if (matchMedia("(max-width: 640px)").matches) field("url").placeholder = "[doi.org/…] [nature.com/…] [pubmed…/…]";  // a phone's width: the examples only
   field("url").addEventListener("change", () => { form.pending = lookUp(); });
   field("url").addEventListener("paste", () => setTimeout(() => { form.pending = lookUp(); }));  // a pasted URL is looked up at once
 
