@@ -1424,24 +1424,22 @@ function piiDoi(url) {
     .then((d) => d?.message?.items?.[0]?.DOI?.toLowerCase() ?? "");
 }
 
-// A PubMed or PMC paper (a link, or a bare PMID or PMCID that linkValue() made one): a promise of its DOI, or null.
-// NCBI's esummary first (CORS, ~0.2 s, all of PubMed and PMC), asked again a second later if it refuses (it takes 3
+// A PubMed link: a promise of its paper's DOI, or null.
+// NCBI's esummary first (CORS, ~0.2 s), asked again a second later if it refuses (it takes 3
 // asks a second from an address), then Europe PMC (~0.5 s, but now and then no answer for 10 s or more).
 function pubmedDoi(url) {
-  const pmcid = url.match(/(?:ncbi\.nlm\.nih\.gov|europepmc\.org)\/.*?\bPMC(\d+)/i)?.[1];
-  const pmid = !pmcid && url.match(/(?:pubmed\.ncbi\.nlm\.nih\.gov\/|ncbi\.nlm\.nih\.gov\/pubmed\/|europepmc\.org\/(?:article|abstract)\/MED\/)(\d+)/i)?.[1];
-  if (!pmcid && !pmid) return null;
-  const [db, id] = pmcid ? ["pmc", pmcid] : ["pubmed", pmid];
+  const id = url.match(/(?:pubmed\.ncbi\.nlm\.nih\.gov\/|ncbi\.nlm\.nih\.gov\/pubmed\/)(\d+)/i)?.[1];
+  if (!id) return null;
   return (async () => {
     for (const wait of [0, 1000]) {
       await new Promise((done) => setTimeout(done, wait));
-      const answer = await getJson(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=${db}&retmode=json&id=${id}`);
+      const answer = await getJson(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${id}`);
       if (!answer) continue;
       const doi = answer.result?.[id]?.articleids?.find((x) => x.idtype === "doi")?.value;
       if (doi) return doi.toLowerCase();
       break;  // NCBI knows no DOI for it: Europe PMC may
     }
-    const query = pmcid ? `PMCID:PMC${id}` : `EXT_ID:${id} AND SRC:MED`;
+    const query = `EXT_ID:${id} AND SRC:MED`;
     const hit = (await getJson(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=lite&query=${encodeURIComponent(query)}`))?.resultList?.result?.[0];
     return hit?.doi?.toLowerCase() ?? "";
   })();
@@ -1464,9 +1462,7 @@ const PASTED = {
 // tracking (?utm_source=…&mc_cid=…, #…), and a bioRxiv or medRxiv PDF or full text becomes its abstract page
 const TRACKING = /^(utm_|mc_|_hs|mkt_tok$|fbclid$|gclid$|cmpid$)/i;
 function linkValue() {
-  const value = field("url").value.trim().replace(/^(?:doi:\s*)?(10\.\d{4,9}\/\S+)$/i, "https://doi.org/$1")
-    .replace(/^(?:pmid:?\s*)?(\d{1,9})$/i, "https://pubmed.ncbi.nlm.nih.gov/$1/")  // a bare PMID or PMCID: its page
-    .replace(/^(?:pmcid:?\s*)?PMC(\d+)$/i, "https://pmc.ncbi.nlm.nih.gov/articles/PMC$1/");
+  const value = field("url").value.trim().replace(/^(?:doi:\s*)?(10\.\d{4,9}\/\S+)$/i, "https://doi.org/$1");
   let u;
   try { u = new URL(httpUrl(value)); } catch { return value; }
   for (const key of [...u.searchParams.keys()].filter((k) => TRACKING.test(k))) u.searchParams.delete(key);
@@ -1563,7 +1559,7 @@ async function addPaper() {
   Object.assign(paper, authors.length ? { authors } : {}, abstract ? { abstract: abstract.slice(0, 10000) } : {},
     formDate() ? { date: formDate() } : {});
   if (needHandle(() => { $("add").hidden = false; $("add").requestSubmit(); })) return;  // the form keeps its fields while the login shows
-  if (!httpUrl(paper.url)) return note("Enter a DOI (10.…), a PMID, a PMCID or a link starting with http:// or https://.", true);
+  if (!httpUrl(paper.url)) return note("Enter a DOI (10.…) or a link starting with http:// or https://.", true);
   // a link without a DOI (cell.com) whose DOI the lookup found is stored as a DOI link: the run and the duplicate check use it
   if (!urlDoi(paper.url) && form.lookup.doi && form.lookup.url === paper.url) paper.url = `https://doi.org/${form.lookup.doi}`;
   const month = addMonth(), handle = state.handle;
