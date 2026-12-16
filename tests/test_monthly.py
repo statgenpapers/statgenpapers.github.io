@@ -111,6 +111,16 @@ def test_reads_added_papers_through_the_rest_api(monkeypatch):
                                                                  "short_name": "PNAS_B_2026_T", "authors": ["A. B"], "abstract": "", "date": ""}}
 
 
+def test_select_caps_preprints_and_keeps_journal_papers():
+    from monthly.__main__ import select
+    score = np.array([9, 8, 7, 6, 5, 4, 3, 2.0])
+    chance = np.array([.9, .8, .7, .6, .5, .4, .35, .2])
+    shown = np.array([True, True, True, True, False, True, True, True])
+    preprint = np.array([True, False, True, True, True, True, False, True])
+    assert select(score, chance, shown, preprint, 0.3, 2) == [0, 1, 2, 6]  # 3 and 5 past the cap; 7 under 30%
+    assert select(score, chance, shown, preprint, 0.3, 10) == [0, 1, 2, 3, 5, 6]
+
+
 def test_months_to_build():
     from datetime import date
     from monthly.__main__ import months_to_build

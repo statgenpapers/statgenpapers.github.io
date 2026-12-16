@@ -1,6 +1,6 @@
 # StatGenPapers
 
-<https://statgenpapers.github.io> lists each month's statistical genetics papers with a Score of at least 30%: the
+<https://statgenpapers.github.io> lists each month's statistical genetics papers with a Score of at least 30% (at most 10 preprints): the
 model's estimate of the chance that a paper is of interest. Readers mark the papers they are interested in (▲), which orders
 the list, and add papers, which the model learns from. It costs $0 and needs no monthly work.
 

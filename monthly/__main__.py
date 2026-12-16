@@ -73,6 +73,14 @@ def score_added(weights, model, cfg, submissions):
     return {sid: round(float(p), 3) for sid, p in zip(submissions, probability(weights, score))}
 
 
+def select(score, chance, shown, preprint, min_chance, max_preprints):
+    """Indices of the listed papers, best first: every shown paper at min_chance or more, with at most max_preprints
+    preprints, the best scored. A preprint past the cap is left off, not replaced by a paper under min_chance."""
+    order = np.argsort(-np.where(shown, score, -np.inf), kind="stable")
+    top = [i for i in order if shown[i] and chance[i] >= min_chance]
+    return [i for i in top if not preprint[i] or sum(preprint[j] for j in top[:top.index(i) + 1]) <= max_preprints]
+
+
 def months_to_build(listed, today):
     """The months after the latest list through the previous calendar month, oldest first."""
     last = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
@@ -142,8 +150,8 @@ def build(month):
     # an added paper is listed as one, not twice; a rerun keeps the papers its month listed, added since or not
     kept = {p["doi"] for p in listed.get(month, [])}
     shown = np.array([p.doi not in submitted or p.doi in kept for p in papers])
-    order = np.argsort(-np.where(shown, score, -np.inf), kind="stable")
-    top = order[:int(((probability(weights, score) >= cfg["min_pick_chance"]) & shown).sum())]
+    top = select(score, probability(weights, score), shown, np.array([v == "Preprint" for v in venues]),
+                 cfg["min_pick_chance"], cfg.get("max_preprints", len(papers)))
 
     shortlist = [full_authors(papers[i]) for i in top]
     out = [{k: v for k, v in asdict(p).items() if k != "published_doi"}
