@@ -1284,9 +1284,9 @@ async function showInterested() {
 const form = { lookup: {} };
 const field = (name) => $(`add-${name}`);
 
-// The line under the DOI field: how the lookup went, or else what the field does
+// The line under the URL field: how the lookup went, or else what the field does
 function note(message, error = false) {
-  $("add-note").textContent = message;  // the DOI field's placeholder says the rest fills in from it
+  $("add-note").textContent = message;  // the URL field's placeholder says the rest fills in from it
   $("add-note").classList.toggle("error", error);
 }
 
@@ -1433,7 +1433,7 @@ const PASTED = {
 
 // On a pasted or changed URL: fill the empty fields from the DOI's record, and say how it went. Whatever is
 // filled can be edited; nothing found leaves the form to be typed by hand.
-// The DOI field as a URL: a bare DOI becomes its doi.org link; a link copied from an email or a feed loses its
+// The URL field as a URL: a bare DOI becomes its doi.org link; a link copied from an email or a feed loses its
 // tracking (?utm_source=…&mc_cid=…, #…), and a bioRxiv or medRxiv PDF or full text becomes its abstract page
 const TRACKING = /^(utm_|mc_|_hs|mkt_tok$|fbclid$|gclid$|cmpid$)/i;
 function linkValue() {
@@ -1706,6 +1706,7 @@ async function init() {
   }
   field("abstract").addEventListener("input", fitAbstract);
   $("add").addEventListener("input", () => form.anyway && resetAnyway());  // an edited form is checked afresh
+  if (matchMedia("(max-width: 640px)").matches) field("url").placeholder = "doi.org/…, nature.com/… or pubmed link";  // a phone's width: the examples only
   field("url").addEventListener("change", () => { form.pending = lookUp(); });
   field("url").addEventListener("paste", () => setTimeout(() => { form.pending = lookUp(); }));  // a pasted URL is looked up at once
 
