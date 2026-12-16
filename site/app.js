@@ -1477,7 +1477,6 @@ async function lookUp() {
     if (!field(name).value.trim() && value) field(name).value = value;
   }
   if (!m.abstract && !field("abstract").value.trim()) {
-    looking(true, "abstract");
     m.abstract = tidyAbstract(await lookupAbstract(doi));
     if (form.lookup.doi !== doi) return;
   }
@@ -1489,14 +1488,11 @@ async function lookUp() {
   if (copy && form.lookup.doi === doi) note(`Filled from the DOI. ${copy.message}`, true);
 }
 
-// While a lookup runs: "Looking up…" under the URL, the fields it will fill marked as waiting, and its progress
-// (--p, 0 to 1 over the 10 s it may take) shown on the form; done, it shows full for a moment, then goes
+// While a lookup runs: "Looking up…" under the URL, and its progress (--p, 0 to 1 over the 10 s it may take) on the
+// URL box; done, it shows full for a moment, then goes
 let progress = null;
-function looking(on, only) {
+function looking(on) {
   if (on) note("Looking up…");
-  for (const name of ["title", "journal", "authors", "date", "abstract"]) {
-    field(name).classList.toggle("waiting", on && (!only || name === only) && !field(name).value.trim());
-  }
   const box = $("add");
   if (on && !progress) {
     const start = Date.now();
@@ -1748,7 +1744,6 @@ async function init() {
   field("abstract").addEventListener("input", fitAbstract);
   $("add").addEventListener("input", () => form.anyway && resetAnyway());  // an edited form is checked afresh
   if (matchMedia("(max-width: 640px)").matches) field("url").placeholder = "[doi.org/…] [nature.com/…] [pubmed…/…]";  // a phone's width: the examples only
-  $("add").addEventListener("input", (e) => e.target.classList.remove("waiting"));  // typed into: not waiting for the lookup
   field("url").addEventListener("change", () => { form.pending = lookUp(); });
   field("url").addEventListener("paste", () => setTimeout(() => { form.pending = lookUp(); }));  // a pasted URL is looked up at once
 
