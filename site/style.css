@@ -243,3 +243,10 @@ footer { margin-top: .6rem; padding-top: .8rem; padding-bottom: 2.5rem; border-t
   .title-head, .search-head { padding-left: 0; }
   .paper { margin-left: -2.1rem; }
 }
+/* PREVIEW: progress options while a lookup runs; --p goes 0 to 1 over its 10 s */
+#add[data-progress="ring"].busy #add-note::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .4rem; vertical-align: -.12rem; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), var(--border) 0);
+  -webkit-mask: radial-gradient(circle, transparent 45%, #000 48%); mask: radial-gradient(circle, transparent 45%, #000 48%); }
+#add[data-progress="bar"].busy #add-url { background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 100% / calc(var(--p, 0) * 100%) 2px var(--surface); transition: background-size .2s; }
+#add[data-progress="line"].busy #add-note::after { content: ""; display: block; max-width: calc(4.5rem + 40rem); height: 3px; margin-top: .2rem; border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / calc(var(--p, 0) * 100%) 100% var(--border); transition: background-size .2s; }
