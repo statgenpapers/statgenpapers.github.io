@@ -1424,6 +1424,27 @@ function piiDoi(url) {
     .then((d) => d?.message?.items?.[0]?.DOI?.toLowerCase() ?? "");
 }
 
+// A PubMed link: a promise of its paper's DOI, or null.
+// NCBI's esummary first (CORS, ~0.2 s), asked again a second later if it refuses (it takes 3
+// asks a second from an address), then Europe PMC (~0.5 s, but now and then no answer for 10 s or more).
+function pubmedDoi(url) {
+  const id = url.match(/(?:pubmed\.ncbi\.nlm\.nih\.gov\/|ncbi\.nlm\.nih\.gov\/pubmed\/)(\d+)/i)?.[1];
+  if (!id) return null;
+  return (async () => {
+    for (const wait of [0, 1000]) {
+      await new Promise((done) => setTimeout(done, wait));
+      const answer = await getJson(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${id}`);
+      if (!answer) continue;
+      const doi = answer.result?.[id]?.articleids?.find((x) => x.idtype === "doi")?.value;
+      if (doi) return doi.toLowerCase();
+      break;  // NCBI knows no DOI for it: Europe PMC may
+    }
+    const query = `EXT_ID:${id} AND SRC:MED`;
+    const hit = (await getJson(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=lite&query=${encodeURIComponent(query)}`))?.resultList?.result?.[0];
+    return hit?.doi?.toLowerCase() ?? "";
+  })();
+}
+
 // Text pasted from a PDF: lines joined, a word broken by a hyphen at a line end rejoined (only before a lower-case
 // letter, so "single-\ncell" loses its hyphen too: rare in titles and abstracts, and easy to fix).
 const joinLines = (t) => t.replace(/\u00ad/g, "").replace(/(\p{Ll})-[ \t]*\r?\n\s*(?=\p{Ll})/gu, "$1").replace(/\s+/g, " ").trim();
@@ -1451,7 +1472,7 @@ function linkValue() {
 }
 
 async function lookUp() {
-  const url = linkValue(), pii = !urlDoi(url) && piiDoi(url);
+  const url = linkValue(), pii = !urlDoi(url) && (pubmedDoi(url) ?? piiDoi(url));
   if (pii) note("Looking up the DOI…");
   const doi = urlDoi(url) || (pii && (await pii)) || "";
   if (linkValue() !== url || doi === form.lookup.doi) return;
