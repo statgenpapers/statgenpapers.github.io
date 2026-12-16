@@ -170,9 +170,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
           and row(a, 2).locator(".meta").inner_text() == "Author 1, Author 2, Author 3")
     a.click("#copy")
     rows = [line.split("\t") for line in a.evaluate("navigator.clipboard.readText()").split("\n")]
-    check("copy table gives Journal, Short Name, Title, URL in the order shown",
-          rows[0] == ["Journal", "Short Name", "Title", "URL"] and rows[1] == ["NG", "NG_Tester_2020_TestPaper3", "Test paper 3", "https://example.org/paper-3"]
-          and rows[4][0] == "bioRxiv" and len(rows) == 5)
+    check("copy table gives Journal, Short Name, Title, URL (the DOI link), by journal then date",
+          rows[0] == ["Journal", "Short Name", "Title", "URL"] and rows[1] == ["NG", "NG_Tester_2020_TestPaper1", "Test paper 1", "https://doi.org/10.0000/sitecheck-1"]
+          and [r[2] for r in rows[1:]] == ["Test paper 1", "Test paper 3", "Test paper 4", "Test paper 2"] and len(rows) == 5, lambda: rows)
 
     a.fill("#search", "biorxiv")  # the journal of one paper
     try:
