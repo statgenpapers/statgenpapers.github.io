@@ -1313,7 +1313,11 @@ const OLD_ABBR = { "Nat Genet": "NG", "Nat Commun": "NC", "Nat Rev Genet": "NRG"
 const abbreviate = (name) => ABBR[(name || "").toLowerCase().replace(/^the /, "")];
 
 // JSON from a lookup service, or null if it fails or takes more than 8 s
-const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+// A lookup gives up 10 s after it starts (LOOKUP_MS): each of its asks waits at most 8 s, and never past that deadline
+const LOOKUP_MS = 10000;
+let deadline = null;
+const timeout = () => AbortSignal.timeout(deadline ? Math.max(1, Math.min(8000, deadline - Date.now())) : 8000);
+const getJson = (url) => fetch(url, { signal: timeout() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 // Where an abstract is looked up when Crossref has none, in the order abstract-sources.json gives, which the monthly
 // run follows too (monthly/abstracts.py). The browser skips "nature": its pages refuse other sites.
@@ -1334,7 +1338,7 @@ const ABSTRACT_SOURCES = {
     const eutils = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
     const id = (await getJson(`${eutils}/esearch.fcgi?db=pubmed&retmode=json&term=${encodeURIComponent(`"${doi}"[doi]`)}`))?.esearchresult?.idlist?.[0];
     if (!id) return "";
-    const xml = await fetch(`${eutils}/efetch.fcgi?db=pubmed&retmode=xml&id=${id}`, { signal: AbortSignal.timeout(8000) })
+    const xml = await fetch(`${eutils}/efetch.fcgi?db=pubmed&retmode=xml&id=${id}`, { signal: timeout() })
       .then((r) => (r.ok ? r.text() : "")).catch(() => "");
     return [...xml.matchAll(/<AbstractText[^>]*>([\s\S]*?)<\/AbstractText>/g)].map((m) => stripTags(m[1])).join(" ").replace(/\s+/g, " ").trim();
   },
@@ -1345,11 +1349,14 @@ const ABSTRACT_SOURCES = {
 let abstractOrder;
 async function lookupAbstract(doi) {
   abstractOrder ??= getJson("abstract-sources.json").then((c) => c?.order || ["crossref", "openalex", "europepmc", "pubmed", "semanticscholar"]);
-  for (const name of await abstractOrder) {
-    const text = ABSTRACT_SOURCES[name] && (await ABSTRACT_SOURCES[name](doi));  // crossref: metadata() asked it already
-    if (text) return text;
-  }
-  return "";
+  // all asked at once; once one has the abstract, the ones before it in the order get 1.5 s more to answer, so that one that does not answer (Europe PMC, some days) does not hold up the rest.
+  // crossref: metadata() asked it already.
+  const found = [], asks = (await abstractOrder).filter((name) => ABSTRACT_SOURCES[name])
+    .map((name, i) => ABSTRACT_SOURCES[name](doi).catch(() => "").then((text) => (found[i] = text || "")));
+  const grace = Promise.any(asks.map((ask) => ask.then((text) => text || Promise.reject())))
+    .then(() => new Promise((done) => setTimeout(done, 1500)), () => {});
+  await Promise.race([Promise.all(asks), grace]);
+  return found.find(Boolean) ?? "";  // the first in the order of those that have answered
 }
 
 async function metadata(doi) {
@@ -1447,30 +1454,59 @@ function linkValue() {
 }
 
 async function lookUp() {
-  const url = linkValue(), pii = !urlDoi(url) && (pubmedDoi(url) ?? piiDoi(url));
-  if (pii) note("Looking up the DOI…");
+  const url = linkValue(), pii = !urlDoi(url) && (pubmedDoi(url) ?? piiDoi(url)), before = $("add-note").textContent;
+  if (pii) looking(true);
   const doi = urlDoi(url) || (pii && (await pii)) || "";
-  if (linkValue() !== url || doi === form.lookup.doi) return;
+  if (linkValue() !== url) return;
+  if (doi === form.lookup.doi) return pii && (looking(false), note(before));  // the same paper again: as it was
   form.lookup = { doi };
   if (!url || !doi) {
+    looking(false);
     return note(url ? "No DOI found for this link: type the title, journal and abstract (a DOI fills them in)." : "");
   }
-  note("Looking up the DOI…");
+  looking(true);
   const m = await metadata(doi);
   if (form.lookup.doi !== doi) return;  // the URL changed meanwhile
   if (!m) {
+    looking(false);
     return note("Nothing found for this DOI: type the title, journal and abstract.");
   }
-  if (!m.abstract) m.abstract = tidyAbstract(await lookupAbstract(doi));
-  if (form.lookup.doi !== doi) return;
+  // the fields found fill at once; an abstract that Crossref lacks may take seconds more (one source after another)
   form.lookup = { doi, url, surname: m.surname };
-  for (const [name, value] of [["title", m.title], ["journal", m.journal], ["authors", m.authors.join(", ")], ["date", m.date.replaceAll("-", "/")], ["abstract", m.abstract]]) {
+  for (const [name, value] of [["title", m.title], ["journal", m.journal], ["authors", m.authors.join(", ")], ["date", m.date.replaceAll("-", "/")]]) {
     if (!field(name).value.trim() && value) field(name).value = value;
   }
+  if (!m.abstract && !field("abstract").value.trim()) {
+    m.abstract = tidyAbstract(await lookupAbstract(doi));
+    if (form.lookup.doi !== doi) return;
+  }
+  if (!field("abstract").value.trim() && m.abstract) field("abstract").value = m.abstract;
+  looking(false);
   fitAbstract();
-  note(m.abstract ? "Filled from the DOI; edit anything that is off." : "Filled from the DOI, which has no abstract: paste it from the paper.");
+  note(field("abstract").value.trim() ? "Filled from the DOI; edit anything that is off." : "Filled from the DOI, which has no abstract: paste it from the paper.");
   const copy = await findCopy({ url, doi, title: field("title").value }).catch(() => null);  // warn before the rest is typed
   if (copy && form.lookup.doi === doi) note(`Filled from the DOI. ${copy.message}`, true);
+}
+
+// While a lookup runs: "Looking up…" under the URL, and its progress (--p, 0 to 1 over the 10 s it may take) on the
+// URL box; done, it shows full for a moment, then goes
+let progress = null;
+function looking(on) {
+  if (on) note("Looking up…");
+  const box = $("add");
+  if (on && !progress) {
+    const start = Date.now();
+    deadline = start + LOOKUP_MS;
+    const step = () => { box.style.setProperty("--p", Math.min(1, (Date.now() - start) / LOOKUP_MS)); progress.frame = requestAnimationFrame(step); };
+    progress = { frame: requestAnimationFrame(step) };
+    box.style.setProperty("--p", 0);
+    box.classList.add("busy");
+  } else if (!on && progress) {
+    cancelAnimationFrame(progress.frame);
+    progress = deadline = null;
+    box.style.setProperty("--p", 1);
+    setTimeout(() => progress || box.classList.remove("busy"), 400);
+  }
 }
 
 // Where this paper is already: on any month's list (its added papers included) or added to the month in progress,
@@ -1577,6 +1613,7 @@ function closeForm() {
   form.editing = null;
   resetAnyway();
   fitAbstract();
+  looking(false);
   note("");
   syncExpanded();
 }

@@ -243,3 +243,5 @@ footer { margin-top: .6rem; padding-top: .8rem; padding-bottom: 2.5rem; border-t
   .title-head, .search-head { padding-left: 0; }
   .paper { margin-left: -2.1rem; }
 }
+/* while a lookup runs, a line along the bottom of the URL box fills over its 10 s (--p, 0 to 1), then full when done */
+#add.busy #add-url { background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 100% / calc(var(--p, 0) * 100%) 2px var(--surface); transition: background-size .2s; }
